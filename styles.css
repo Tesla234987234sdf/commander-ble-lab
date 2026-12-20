@@ -176,6 +176,18 @@ input:checked+.sl2:before{transform:translateX(20px);background:#fff}
 .log-info{font-size:.74em;color:var(--text2);line-height:1.45;margin-top:8px}
 .log-actions{display:flex;gap:10px;margin-top:12px}
 .log-actions button{flex:1;margin:0}
+.log-panel{margin-top:14px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--card2)}
+.log-panel-title{font-size:.77em;font-weight:700;color:var(--text);margin-bottom:8px;letter-spacing:.02em}
+.log-panel .log-info{margin:8px 0;line-height:1.45}
+.log-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.log-grid .btn-main,.log-panel>.btn-main,.wifi-actions .btn-main{margin:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;letter-spacing:0;font-size:.86em}
+.log-panel>.btn-main+.btn-main{margin-top:8px}
+.log-panel .btn-main:disabled,.wifi-actions .btn-main:disabled{opacity:.42;cursor:default}
+.log-panel .log-secondary{background:transparent;color:var(--text2);border:1px solid var(--border)}
+.log-panel .log-start{background:rgba(48,200,120,.16);color:var(--accent);border:1px solid var(--accent)}
+.wifi-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:12px}
+@media(max-width:360px){.log-grid{grid-template-columns:1fr}}
+
 .action-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
 .action-dot{display:inline-flex;align-items:center;gap:7px;color:var(--text2);font-size:.78em}
 .blinkdot{width:10px;height:10px;border-radius:50%;background:var(--text3);box-shadow:none;transition:.15s}
@@ -201,3 +213,15 @@ input:checked+.sl2:before{transform:translateX(20px);background:#fff}
 .language-bar{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin:0 0 12px;color:var(--text2);font-size:12px}.language-bar select{min-height:38px;min-width:112px}.controls-section .lbl{min-width:0;overflow-wrap:anywhere}.controls-section .row>select{flex-shrink:0}#adminSection>#canBusCard{margin-top:16px}
 
 .language-bar select{appearance:auto;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:8px 12px;font:inherit}.language-bar select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.controls-section .row:has(>select){flex-wrap:wrap}.controls-section .row:has(>select)>.lbl{flex:1 1 160px}.controls-section .row>select{max-width:100%}#bbStore{max-width:74%;text-align:right;overflow-wrap:anywhere}
+
+
+.offset-car{display:block;width:100%;max-width:320px;margin:6px auto 10px;color:var(--text)}
+.offset-svg-label{fill:#a8c8d9;font-size:12px}.offset-svg-value{fill:var(--accent);font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}
+.wheel-adjust{display:grid;grid-template-columns:minmax(0,1fr) 44px 62px 44px;align-items:center;gap:4px 6px;padding:9px 0;border-top:1px solid #293c4f}
+.wheel-adjust label{font-size:13px;font-weight:600}.wheel-adjust span,.wheel-result{display:block;font-size:11px;color:#a8c0d3;line-height:1.45}
+.wheel-adjust button.susp-btn{padding:0;font-size:21px;color:#8ce5db}.wheel-adjust input{appearance:textfield;min-width:0;width:100%;height:44px;background:#0e1929;border:1px solid #385167;border-radius:9px;text-align:center;color:#fff;font-size:16px}
+.wheel-adjust input::-webkit-inner-spin-button,.wheel-adjust input::-webkit-outer-spin-button{appearance:none;margin:0}
+.wheel-result{grid-column:1/-1}.height-option{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:12px 0;text-align:left;background:none;border:0;border-bottom:1px solid #293c4f;color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+.height-option i{width:42px;height:24px;border-radius:15px;background:#485667;padding:3px;flex-shrink:0}.height-option i:after{content:"";display:block;width:18px;height:18px;border-radius:50%;background:white}
+.height-option[aria-checked="true"] i{background:#008b78}.height-option[aria-checked="true"] i:after{transform:translateX(18px)}.height-option:disabled{opacity:.55}
+#heightSettings .stance-button{margin-top:14px}#heightSettings .height-actions strong{font-size:14px}

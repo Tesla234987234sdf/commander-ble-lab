@@ -19,7 +19,7 @@
 <div class="hdr">
   <h1>Tesla FSD</h1>
   <div class="sub">T-Commander CAN &middot; <span id="deviceHost">device.local</span><br>
-    <span class="fwtag" id="fwTag">WEB 4.3.4 · BLE</span>
+    <span class="fwtag" id="fwTag">WEB 4.4.18 · BLE</span>
   </div>
   <div class="cdot" id="dot"></div>
 </div>
@@ -76,19 +76,75 @@
   </div>
 </div>
 
+<p id="restartNeeded" hidden role="alert">Update beendet oder abgebrochen: Neustart erforderlich, CAN-Senden bleibt gesperrt.</p>
 <section class="card suspension-card" id="suspensionCard">
-<div class="card-head"><div class="icon ic-b">F</div><h2>Fahrwerk</h2><span class="section-badge">TESTVERSION</span></div>
-<p class="section-copy">Aktuelle Höhen und individuelle Rad-Offsets</p><div class="offset-grid">
-<label class="wheel-tile"><span class="wheel-name">Vorne links</span><span class="wheel-height" id="currentFL">— <small>mm</small></span><span class="offset-label">Offset <small>mm</small></span><input id="offsetFL" type="number" min="-40" max="40" step="1" value="0" oninput="updateOffsetPreview()" aria-label="Offset Vorne links"><output id="heightFL">Keine frischen Höhenwerte</output></label>
-<label class="wheel-tile"><span class="wheel-name">Vorne rechts</span><span class="wheel-height" id="currentFR">— <small>mm</small></span><span class="offset-label">Offset <small>mm</small></span><input id="offsetFR" type="number" min="-40" max="40" step="1" value="0" oninput="updateOffsetPreview()" aria-label="Offset Vorne rechts"><output id="heightFR">Keine frischen Höhenwerte</output></label>
-<label class="wheel-tile"><span class="wheel-name">Hinten links</span><span class="wheel-height" id="currentRL">— <small>mm</small></span><span class="offset-label">Offset <small>mm</small></span><input id="offsetRL" type="number" min="-40" max="40" step="1" value="0" oninput="updateOffsetPreview()" aria-label="Offset Hinten links"><output id="heightRL">Keine frischen Höhenwerte</output></label>
-<label class="wheel-tile"><span class="wheel-name">Hinten rechts</span><span class="wheel-height" id="currentRR">— <small>mm</small></span><span class="offset-label">Offset <small>mm</small></span><input id="offsetRR" type="number" min="-40" max="40" step="1" value="0" oninput="updateOffsetPreview()" aria-label="Offset Hinten rechts"><output id="heightRR">Keine frischen Höhenwerte</output></label>
-</div><div class="preview-actions"><button class="susp-btn quiet" onclick="saveOffsetPreview()">Offsets speichern</button><button class="susp-btn quiet" onclick="resetOffsetPreview()">Zurücksetzen</button></div>
+<div class="card-head"><div class="icon ic-b">O</div><h2>Individual Offset Mode</h2><span class="section-badge">±40 mm</span></div>
+<svg class="offset-car" viewBox="0 0 320 205" role="img" aria-label="Fahrzeug von oben mit den vier eingestellten Vorschau-Offsets">
+<rect x="116" y="8" width="88" height="189" rx="30" fill="#303944" stroke="#64748b"/>
+<path d="M130 53 Q160 40 190 53 L184 85 H136 Z M136 132 H184 L190 159 Q160 168 130 159 Z" fill="#64748b"/>
+<rect x="137" y="90" width="46" height="37" rx="5" fill="#475569"/>
+<rect x="102" y="34" width="14" height="33" rx="4" fill="#94a3b8"/>
+<rect x="204" y="34" width="14" height="33" rx="4" fill="#94a3b8"/>
+<rect x="102" y="146" width="14" height="33" rx="4" fill="#94a3b8"/>
+<rect x="204" y="146" width="14" height="33" rx="4" fill="#94a3b8"/>
+<text x="50" y="41" text-anchor="middle" class="offset-svg-label">VL</text><text x="50" y="64" text-anchor="middle" class="offset-svg-value" id="wheelOffsetFL">0 mm</text>
+<text x="270" y="41" text-anchor="middle" class="offset-svg-label">VR</text><text x="270" y="64" text-anchor="middle" class="offset-svg-value" id="wheelOffsetFR">0 mm</text>
+<text x="50" y="151" text-anchor="middle" class="offset-svg-label">HL</text><text x="50" y="174" text-anchor="middle" class="offset-svg-value" id="wheelOffsetRL">0 mm</text>
+<text x="270" y="151" text-anchor="middle" class="offset-svg-label">HR</text><text x="270" y="174" text-anchor="middle" class="offset-svg-value" id="wheelOffsetRR">0 mm</text>
+</svg><div class="wheel-adjust"><div><label for="offsetFL">Vorne links</label><span id="currentFL">— mm</span></div>
+<button type="button" class="susp-btn" id="minusFL" aria-label="Vorne links minus 1 mm" onclick="stepWheel('FL',-1)">−</button>
+<input id="offsetFL" type="number" min="-40" max="40" step="1" value="0" oninput="updateOffsetPreview()" aria-label="Offset Vorne links">
+<button type="button" class="susp-btn" id="plusFL" aria-label="Vorne links plus 1 mm" onclick="stepWheel('FL',1)">+</button>
+<output id="heightFL" class="wheel-result">—</output></div>
+<div class="wheel-adjust"><div><label for="offsetFR">Vorne rechts</label><span id="currentFR">— mm</span></div>
+<button type="button" class="susp-btn" id="minusFR" aria-label="Vorne rechts minus 1 mm" onclick="stepWheel('FR',-1)">−</button>
+<input id="offsetFR" type="number" min="-40" max="40" step="1" value="0" oninput="updateOffsetPreview()" aria-label="Offset Vorne rechts">
+<button type="button" class="susp-btn" id="plusFR" aria-label="Vorne rechts plus 1 mm" onclick="stepWheel('FR',1)">+</button>
+<output id="heightFR" class="wheel-result">—</output></div>
+<div class="wheel-adjust"><div><label for="offsetRL">Hinten links</label><span id="currentRL">— mm</span></div>
+<button type="button" class="susp-btn" id="minusRL" aria-label="Hinten links minus 1 mm" onclick="stepWheel('RL',-1)">−</button>
+<input id="offsetRL" type="number" min="-40" max="40" step="1" value="0" oninput="updateOffsetPreview()" aria-label="Offset Hinten links">
+<button type="button" class="susp-btn" id="plusRL" aria-label="Hinten links plus 1 mm" onclick="stepWheel('RL',1)">+</button>
+<output id="heightRL" class="wheel-result">—</output></div>
+<div class="wheel-adjust"><div><label for="offsetRR">Hinten rechts</label><span id="currentRR">— mm</span></div>
+<button type="button" class="susp-btn" id="minusRR" aria-label="Hinten rechts minus 1 mm" onclick="stepWheel('RR',-1)">−</button>
+<input id="offsetRR" type="number" min="-40" max="40" step="1" value="0" oninput="updateOffsetPreview()" aria-label="Offset Hinten rechts">
+<button type="button" class="susp-btn" id="plusRR" aria-label="Hinten rechts plus 1 mm" onclick="stepWheel('RR',1)">+</button>
+<output id="heightRR" class="wheel-result">—</output></div>
+<div class="preview-actions"><button class="susp-btn quiet" onclick="saveOffsetPreview()">Offsets speichern</button><button class="susp-btn quiet" onclick="resetOffsetPreview()">Zurücksetzen</button></div>
 <div class="preview-actions"><button id="offsetSend" class="susp-btn" onclick="sendOffsetTest()">Offsets senden (Test)</button><button id="offsetStop" class="susp-btn quiet" onclick="stopOffsetTest()">Offset-Senden stoppen</button></div>
 <p id="offsetTxStatus" class="section-copy">Offset-Senden aus. Zum Test in P aktivieren.</p>
 <p id="offsetNotice" class="section-copy">Eingabe: -40 bis +40 mm in 1-mm-Schritten. 0x20B-Test nur in P bei Stillstand und frischen Fahrzeugdaten. Nach Neustart AUS. Originale bleiben auf dem Bus. Fahrwerkswirkung unbestätigt.</p>
-<div class="height-actions"><button class="susp-btn" id="suspVeryLow" disabled onclick="requestSuspension(1)"><strong>Ultra tief</strong><small>Serienprofil Sehr niedrig</small></button><button class="susp-btn" id="suspLow" disabled onclick="requestSuspension(2)"><strong>Tief</strong><small>Serienprofil Niedrig</small></button></div>
-<button class="susp-btn stance-button" id="suspStance" disabled onclick="toggleStance()"><span>Stance Mode</span><small>Automatik: P sehr tief · D/R tief</small></button><div id="stanceStatus" class="section-copy">Stance-Automatik ist aus.</div><div id="stanceVehicle" class="section-copy">Gang: -- · warte auf CAN-Daten</div><div id="suspStatus" class="susp-feedback" role="status">Warten auf Fahrzeugdaten</div></section>
+</section>
+<section class="card suspension-card" id="heightSettings">
+<div class="card-head"><div class="icon ic-b">F</div><h2>Fahrwerkshöhe</h2></div>
+<div class="height-actions"><button class="susp-btn" id="suspVeryLow" disabled onclick="requestSuspension(1)"><strong>Sehr tief</strong><small>Very Low</small></button><button class="susp-btn" id="suspLow" disabled onclick="requestSuspension(2)"><strong>Tief</strong><small id="lowTarget">Low</small></button></div>
+<button class="height-option" id="lowOverride" type="button" role="switch" aria-checked="false" disabled onclick="toggleLowOverride()"><span>Tief immer als Sehr tief anfordern</span><i aria-hidden="true"></i></button>
+<p class="section-copy" id="overrideInfo">Nur Commander · Nach Neustart aus</p>
+<button class="susp-btn stance-button" id="suspStance" disabled onclick="toggleStance()"><span>Stance Mode</span><small id="stancePlan">Automatik: P sehr tief · D/R tief</small></button><div id="stanceStatus" class="section-copy">Stance-Automatik ist aus.</div><div id="stanceVehicle" class="section-copy">Gang: -- · warte auf CAN-Daten</div><div id="suspStatus" class="susp-feedback" role="status">Warten auf Fahrzeugdaten</div></section>
+<section class="card" id="diagReadCard"><div class="card-head"><div class="icon ic-b">D</div><h2>TAS Diagnose (nur Lesen)</h2></div>
+<p class="section-copy">Einmalige UDS-Leseanfrage. Voraussetzung sind Parkstellung, bestätigter Stillstand, ausgeschaltete allgemeine Funktionen und keine aktive Fahrwerksfunktion. Keine Entsperrung oder Zustandsänderung.</p>
+<div class="row"><button id="diagReadBtn" class="btn-main btn-blue" disabled onclick="cmd('tas_read_once',true)">TAS Status lesen</button></div>
+<div id="diagReadStatus" class="section-copy" role="status">Warte auf Gerät</div></section>
+<section class="card suspension-card" id="deflateMonitorCard">
+<div class="card-head"><div class="icon ic-b">D</div><h2>Deflate Mode</h2><span class="section-badge">MONITOR</span></div>
+<p id="deflateConnection" class="section-copy" role="status">Warte auf Fahrzeugdaten</p>
+<div class="section-copy">Gangstellung: <strong id="deflateGear">—</strong> · Geschwindigkeit: <strong id="deflateSpeed">—</strong></div>
+<div class="section-copy">Stillstand: <strong id="deflateStandstill">—</strong></div>
+<div class="section-copy">TAS-Kommunikation: <strong id="deflateTas">—</strong></div>
+<div class="section-copy">Letzter TAS-Lesewert (kein Live-Modus): <strong id="deflateMode">—</strong></div>
+<div class="section-copy">Gateway-Status (roh): <strong id="deflateGateway">—</strong></div>
+<div class="section-copy">Diagnosefreigabe: <strong>Nicht verifiziert</strong></div>
+<div class="offset-grid">
+<div class="wheel-tile"><span class="wheel-name">Vorne links</span><span class="wheel-height" id="deflateFL">—</span></div>
+<div class="wheel-tile"><span class="wheel-name">Vorne rechts</span><span class="wheel-height" id="deflateFR">—</span></div>
+<div class="wheel-tile"><span class="wheel-name">Hinten links</span><span class="wheel-height" id="deflateRL">—</span></div>
+<div class="wheel-tile"><span class="wheel-name">Hinten rechts</span><span class="wheel-height" id="deflateRR">—</span></div>
+</div>
+<div class="height-actions"><button id="deflateStart" class="susp-btn" disabled><strong>DEFLATE</strong><small>Nicht freigegeben</small></button><button id="deflateNormal" class="susp-btn quiet" disabled><strong>NORMAL</strong><small>Nicht freigegeben</small></button></div>
+<p class="section-copy">Nur Überwachung. Keine aktive Deflate-/Normal-Steuerung. TAS-Lesetest im Diagnosebereich oben.</p>
+</section>
+
 
 <!-- Controls -->
 <div class="card controls-section" id="controlsCard">
@@ -185,8 +241,9 @@
   <div class="row">
     <label class="lbl" for="selCpTypeBus">CP Type CAN channel<br><small style="color:var(--muted)">Kanal: <span id="cpBusDetected">wartet auf Frames</span></small></label>
     <select id="selCpTypeBus" onchange="cmd('cp_type_bus',Number(this.value))">
-      <option value="2" selected>Auto</option>
+      <option value="3" selected>Auto</option>
       <option value="1">can1</option>
+      <option value="2">can2</option>
       <option value="0">can0</option>
     </select>
   </div>
@@ -257,7 +314,7 @@
       <label class="sw"><input type="checkbox" id="swTrkCO" onchange="cmd('track_cmp_overclock',this.checked)"><span class="sl2"></span></label>
     </div>
     <div class="row">
-      <span class="lbl">Spicy Tune – Leistungsdiagnose<br><small style="color:var(--muted)">Model S Plaid: Leistungs- und Drehmomentdaten aufzeichnen. Leistungssteigerung ist in dieser Diagnoseversion gesperrt.</small></span>
+      <span class="lbl">Spicy Tune – Leistungsdiagnose<br><small style="color:var(--muted)">Model S Plaid · Hier werden ausschließlich Leistungs- und Drehmomentdaten aufgezeichnet.</small></span>
       <select id="selPwrBst" disabled><option value="0">Diagnose / kein Boost</option></select>
     </div>
   </div>
@@ -289,6 +346,34 @@
   </div>
 </details>
 </div>
+
+<section class="card suspension-card" id="sxPowerPreview">
+  <div class="card-head"><div class="icon ic-b">P</div><h2>Model S/X · BMS</h2><span class="section-badge">Nur Anzeige</span></div>
+  <div class="row"><span class="lbl">Gemeldete Leistungsfreigabe</span><strong id="sxMeasured">–</strong></div>
+  <div class="row"><span class="lbl">Rechnerischer Vergleich</span><strong id="sxScenario">–</strong></div>
+  <div class="row"><span class="lbl">Differenz</span><strong id="sxDelta">–</strong></div>
+  <p class="section-copy" id="sxNote">Warte auf CAN1-Daten.</p>
+  <p class="section-copy">+8 % bis 790 kW. Höhere Originalwerte bleiben unverändert. Reine Anzeige ohne CAN-Ausgabe. Keine Vorhersage der erreichbaren Leistung.</p>
+</section>
+<!-- BEGIN performance test UI -->
+<section class="card suspension-card" id="performanceTestCard">
+  <div class="card-head"><div class="icon ic-b">P</div><h2>Performance Mode</h2><span class="section-badge">TESTSTRECKE</span></div>
+  <p class="section-copy">Nach der Bestätigung werden Regleränderungen direkt an das Modul gesendet und können das Fahrzeugverhalten beeinflussen.</p>
+  <label style="display:flex;align-items:flex-start;gap:10px;font-size:13px;line-height:1.5;margin:12px 0"><input id="ptConfirm" type="checkbox" data-ble-independent onchange="performanceTestConfirm(this.checked)" style="flex-shrink:0;accent-color:var(--accent);margin-top:4px">Ich bestätige, dass diese Funktion ausschließlich auf einer abgesperrten Teststrecke genutzt wird.</label>
+  <div class="row"><label class="lbl" for="ptPower">Leistungssteigerung</label><strong id="ptPowerValue">+0 %</strong></div>
+  <input id="ptPower" type="range" min="0" max="10" step="1" value="0" disabled data-ble-independent oninput="performanceTestSet('power',this.value)" style="width:100%;accent-color:var(--accent)">
+  <div class="row"><span class="section-copy">0 %</span><span class="section-copy">10 %</span></div>
+  <div class="row"><label class="lbl" for="ptTorque">Drehmomentsteigerung</label><strong id="ptTorqueValue">+0 %</strong></div>
+  <input id="ptTorque" type="range" min="0" max="10" step="1" value="0" disabled data-ble-independent oninput="performanceTestSet('torque',this.value)" style="width:100%;accent-color:var(--accent)">
+  <div class="row"><span class="section-copy">0 %</span><span class="section-copy">10 %</span></div>
+  <div class="row"><span class="lbl">Leistungsgrenze bei Anhebung</span><span>800 kW</span></div>
+  <div class="row"><span class="lbl">Drehmoment-Referenzgrenze vorne</span><span id="ptTorqueReference">2.500 Nm (Vorgabe)</span></div>
+  <div class="row"><span class="lbl">Serienmäßige Schutzgrenzen</span><span>Unverändert</span></div>
+  <p id="ptState" class="section-copy" role="status" aria-live="polite">Teststreckenbestätigung erforderlich.</p>
+  <div class="height-actions"><button id="ptActivate" class="susp-btn" disabled data-ble-independent><strong>Performance-Status</strong><small>Bestätigung ausstehend</small></button><button id="ptReset" class="susp-btn quiet" data-ble-independent onclick="resetPerformanceTest()"><strong>Zurücksetzen</strong><small>0 % · Bestätigung löschen</small></button></div>
+  <p class="section-copy">Bei Verbindungsabbruch bleiben die Einstellungen aktiv. Höhere Originalwerte bleiben unverändert.</p>
+</section>
+<!-- END performance test UI -->
 
 <!-- Performance (read-only, opt-in) -->
 <div class="card" id="performanceCard">
@@ -413,35 +498,6 @@
   </div>
 </div>
 
-<!-- Black-box incident recorder (#124) -->
-<div class="card">
-  <div class="card-head"><div class="icon ic-d">R</div><h2>Black-box</h2>
-    <span id="bbBadge" class="pill on" style="display:none;margin-left:auto">NEW</span></div>
-  <div id="bbNote" class="log-info" style="margin-bottom:10px;display:none">
-    Records the key diagnostic CAN IDs around anomalies (aborts, bus-off, manual
-    marks) to the device only &mdash; never uploaded. Use the toggle below to enable or disable.
-    <button type="button" onclick="bbDismiss()" style="margin-left:6px;background:var(--card2);border:1px solid var(--border);color:var(--text);padding:2px 8px;border-radius:4px;cursor:pointer">Got it</button>
-  </div>
-  <div class="row">
-    <span class="lbl">Auto-record</span>
-    <label class="sw"><input type="checkbox" id="swBlackbox" onchange="cmd('blackbox_enable',this.checked)"><span class="sl2"></span></label>
-  </div>
-  <div class="row">
-    <span class="lbl">Status</span>
-    <span class="pill off" id="bbSt"><span class="pd"></span>Idle</span>
-  </div>
-  <div class="row">
-    <span class="lbl">Storage</span>
-    <span id="bbStore" style="font-size:.78em;color:var(--text2)">--</span>
-  </div>
-  <div id="bbVolatileWarn" class="log-info" style="display:none;margin:8px 0;color:var(--yellow)">
-    &#9888;&#xFE0F; Volatile storage &mdash; download events before power-off; they are lost on reboot.
-  </div>
-  <button id="bbMark" type="button" class="btn-main btn-blue" onclick="cmd('blackbox_mark',true)" style="margin:8px 0">&#9873; MARK NOW</button>
-  <div id="bbList" style="margin-top:4px"></div>
-  <button id="bbDelAll" type="button" class="btn-main btn-stop" onclick="bbDeleteAll()" style="margin-top:10px;display:none">DELETE ALL EVENTS</button>
-</div>
-
 <!-- HTTP CAN Log -->
 <div class="card">
   <div class="card-head"><div class="icon ic-d">L</div><h2>BLE CAN Log</h2></div>
@@ -457,10 +513,16 @@
     <span class="lbl">Dropped</span>
     <span id="httpLogDrop" style="font-size:.8em;color:var(--text2)">0 frames</span>
   </div>
-  <div id="httpLogInfo" class="log-info">Alle CAN-IDs auf beiden Bussen.</div>
-  <a id="httpLogDownload" class="log-info" style="color:var(--accent)" hidden></a>
-  <div class="log-actions">
-    <button id="btnHttpLog" type="button" class="btn-main btn-blue" onclick="toggleHttpLog()">Start Logging</button>
+  <div id="httpLogInfo" class="log-info">Alle CAN-IDs auf drei Bussen.</div>
+  <div class="log-info">Für vollständige Mitschnitte per WLAN: Handy mit dem Commander-WLAN verbinden, dann die lokale WLAN-Seite öffnen und „Binär-Log starten (.tcb)“ wählen. Die BLE-Aufnahme unten ist langsamer und auf 16 MiB begrenzt.</div>
+  <div class="log-panel">
+    <div class="log-panel-title">WLAN-Aufnahme (empfohlen)</div>
+    <a id="openWifiLogger" data-ble-independent href="http://192.168.4.1/" target="_blank" rel="noopener" class="btn-main btn-blue">WLAN-Logger öffnen (192.168.4.1)</a>
+  </div>
+  <div class="log-panel">
+    <div class="log-panel-title">BLE-Aufnahme (max. 16 MiB)</div>
+    <button id="btnHttpLog" type="button" class="btn-main log-start" onclick="toggleHttpLog()">BLE-Aufnahme starten</button>
+    <a id="httpLogDownload" class="log-info" style="color:var(--accent)" hidden></a>
   </div>
 </div>
 
@@ -468,7 +530,7 @@
 <div class="card">
   <div class="card-head"><div class="icon ic-c">W</div><h2>WiFi Configuration</h2></div>
   <div class="log-info" style="margin-bottom:10px">
-    The device starts its own access point by default. Optionally set a network below; when a network name is set, the device tries to connect to it on boot and starts its own access point if it cannot connect.
+    The device keeps its own access point active. When a network name is configured, it also connects to your 2.4 GHz network and retries after a failed attempt.
   </div>
   <div class="row">
     <span class="lbl">Access Point</span>
@@ -498,7 +560,19 @@
     <span class="lbl">Network Password</span>
     <input type="password" id="wifiStaPass" maxlength="64" style="width:140px;background:var(--card2);border:1px solid var(--border);color:var(--text);padding:4px;border-radius:4px;text-align:right">
   </div>
-  <button class="btn-main btn-stop" onclick="saveWifi()" style="margin-top:12px">SAVE & RESTART WIFI</button>
+  <div id="wifiNetStatus" class="log-info" role="status" aria-live="polite"></div>
+  <p><a id="wifiApAddress" data-ble-independent target="_blank" rel="noopener"></a></p>
+  <div id="wifiMacInfo" class="log-info" style="white-space:pre-line;user-select:text"></div>
+  <div id="wifiDhcpInfo" class="log-info"></div>
+  <div class="row"><button id="wifiScanBtn" class="btn-main btn-blue" onclick="cmd('wifi_scan',true)">SCAN 2.4 GHz</button></div>
+  <div id="wifiScanStatus" class="log-info"></div>
+  <select id="wifiScanList" aria-label="WLAN-Netzwerke" onchange="if(this.value)document.getElementById('wifiStaSsid').value=this.value"><option value="">Select network / SSID</option></select>
+  <p><a id="wifiPcAddress" data-ble-independent target="_blank" rel="noopener"></a></p>
+  <div class="wifi-actions">
+    <button type="button" class="btn-main btn-blue" onclick="saveWifi()">WLAN speichern &amp; neu starten</button>
+    <button id="wifiForgetBtn" type="button" class="btn-main btn-stop" onclick="forgetHomeWifi()" disabled>Heim-WLAN löschen (nur AP)</button>
+  </div>
+  <div id="wifiForgetInfo" class="log-info" role="status" aria-live="polite">Der eigene Access Point bleibt unverändert. Löschen erfordert einen Neustart.</div>
 </div>
 
 <!-- OTA Update -->
@@ -522,17 +596,6 @@
     <b style="color:var(--blue)">Partition Safety</b><br>
     OTA writes to the next app partition when available. The new image is kept only after 15 s of runtime; a crash or power cut before that restores the previous firmware. Keep USB reflashing available as a recovery path.
   </div>
-</div>
-
-<!-- SD Card -->
-<div class="card">
-  <div class="card-head"><div class="icon ic-d">S</div><h2>SD Card</h2></div>
-  <div class="row">
-    <span class="lbl">Dump Status</span>
-    <span class="pill off" id="dumpSt"><span class="pd"></span>Idle</span>
-  </div>
-  <button id="btnFmt" title="Der C6 besitzt keine SD-Karte" class="btn-main btn-stop" onclick="sdFormat()" style="margin-top:8px">FORMAT SD CARD</button>
-  <div id="fmtOut" style="font-size:.75em;color:var(--text2);margin-top:8px;display:none"></div>
 </div>
 
 <!-- Device Info -->
@@ -560,7 +623,7 @@
   </div>
 </details>
 
-<div class="foot">T-Commander Dual CAN</div>
+<div class="foot">T-Commander 3 CAN</div>
 </div><!-- /wrap -->
 
 <script src="./translations.js"></script><script src="./i18n.js"></script><script src="./dashboard.js"></script><script type="module" src="./app.js"></script>

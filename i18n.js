@@ -9,6 +9,8 @@
     for(const text of row)if(text)exact.set(normalize(text),row);
     if(row[0].length>=4 && (row[0]!==row[1]||row[0]!==row[2]))fragments.set(normalize(row[0]),row);
   }
+  // A source label wins over a translated alias with the same spelling.
+  for(const row of catalogue.entries)exact.set(normalize(row[0]),row);
   for(const row of catalogue.fragments)fragments.set(row[0],row);
   // One pass prevents translated words from being translated a second time.
   const keys=[...fragments.keys()].sort((a,b)=>b.length-a.length);

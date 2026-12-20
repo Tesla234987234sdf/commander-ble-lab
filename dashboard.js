@@ -8,6 +8,44 @@ var CIRC=326.73;
 document.getElementById('deviceHost').textContent=location.host||location.hostname||'192.168.4.1';
 
 function initWifi(d){
+  var ip=Object.prototype.hasOwnProperty.call(d,'wifi_sta_ip')?(d.wifi_sta_ip||''):(d.wifi_ip||''),parts=ip.split('.');
+  var valid=parts.length===4&&parts.every(function(v){return /^\d{1,3}$/.test(v)&&Number(v)<=255;})&&ip!=='0.0.0.0';
+  var address=document.getElementById('wifiPcAddress');
+  if(address){address.textContent=valid?'Home WiFi: http://'+ip:'Home WiFi: no IP assigned';if(valid)address.href='http://'+ip+'/';else address.removeAttribute('href');}
+  var logger=document.getElementById('openWifiLogger');
+  var logIp=(d.wifi_ap_ip&&location.hostname===d.wifi_ap_ip)?d.wifi_ap_ip:(valid?ip:(d.wifi_ap_ip||''));
+  if(logger&&logIp&&logIp!=='0.0.0.0'){logger.href='http://'+logIp+'/';logger.textContent='WLAN-Logger ('+logIp+')';}
+  else if(logger&&Object.prototype.hasOwnProperty.call(d,'wifi_ip')){logger.removeAttribute('href');logger.textContent='WLAN-Logger';}
+  var phases={off:'Off',ap:'Access point',connecting:'Connecting to home WiFi',dhcp:'Associated; waiting for DHCP',sta:'Home WiFi connected',retry:'Waiting to retry',error:'WiFi error'};
+  var statusEl=document.getElementById('wifiNetStatus');
+  if(statusEl)statusEl.textContent=(phases[d.wifi_phase]||'')+(d.wifi_error?' · '+d.wifi_error:'')+(d.wifi_reason?' · ESP reason '+d.wifi_reason:'')+(d.wifi_retry_s?' · Retry '+d.wifi_retry_s+' s':'')+(d.wifi_sta_ip?' · '+d.wifi_rssi+' dBm':'');
+  var ap=document.getElementById('wifiApAddress');
+  var apIp=d.wifi_ap_ip||'',apValid=/^\d{1,3}(\.\d{1,3}){3}$/.test(apIp)&&apIp!=='0.0.0.0';
+  if(ap){ap.textContent=apValid?'Access point: http://'+apIp:'';if(apValid)ap.href='http://'+apIp+'/';else ap.removeAttribute('href');}
+  var macInfo=document.getElementById('wifiMacInfo'),dhcpInfo=document.getElementById('wifiDhcpInfo');
+  if(macInfo)macInfo.textContent='STA MAC: '+(d.wifi_sta_mac||'--')+'\nAP MAC: '+(d.wifi_ap_mac||'--');
+  if(dhcpInfo)dhcpInfo.textContent='Hostname: Tesla-Commander · '+(valid?'IP assigned · Gateway: '+(d.wifi_gateway||'--')+' · Subnet: '+(d.wifi_subnet||'--'):(d.wifi_associated?'Associated, no IP yet':'Not associated'))+(d.wifi_got_ip_event?' · GOT_IP received':'');
+  var scan=document.getElementById('wifiScanList'),scanBtn=document.getElementById('wifiScanBtn'),scanState=document.getElementById('wifiScanStatus');
+  if(scanBtn)scanBtn.disabled=!!d.wifi_scan_blocked||d.wifi_scan_phase==='running'||!d.wifi_scan_phase||d.wifi_phase==='off';
+  if(scanState)scanState.textContent=({running:'Scanning…',done:'Scan complete',error:'Scan failed'})[d.wifi_scan_phase]||'';
+  if(scan&&Array.isArray(d.wifi_networks)){
+    var signature=JSON.stringify(d.wifi_networks);
+    if(scan.dataset.signature!==signature){scan.dataset.signature=signature;scan.replaceChildren(new Option('Select network / SSID',''));d.wifi_networks.forEach(function(n){scan.add(new Option(n.ssid+' ('+n.rssi+' dBm)',n.ssid));});}
+  }
+  var forgetBtn=document.getElementById('wifiForgetBtn');
+  if(forgetBtn){
+    var saved=!!(d.wifi_sta_ssid||d.wifi_sta_pass),active=!!(d.http_can_stream&&d.http_can_stream.active);
+    forgetBtn.disabled=!saved||active||httpLogRunning||!!d.wifi_switch_blocked;
+    if(!saved){
+      if(forgetBtn.dataset.forgetPending==='1'){
+        document.getElementById('wifiStaSsid').value='';
+        document.getElementById('wifiStaPass').value='';
+        delete forgetBtn.dataset.forgetPending;
+      }
+      var forgetInfo=document.getElementById('wifiForgetInfo');
+      if(forgetInfo)forgetInfo.textContent=d.wifi_phase==='off'?'Kein Heim-WLAN gespeichert. WLAN-Funk ist aus.':'Kein Heim-WLAN gespeichert – nur eigener Access Point.';
+    }
+  }
   if(wifiOnce)return;
   wifiOnce=true;
   document.getElementById('wifiSsid').value=d.wifi_ssid||'';
@@ -22,6 +60,76 @@ function fmt(s){
   return h+':'+(m<10?'0':'')+m+':'+(sc<10?'0':'')+sc;
 }
 function socCol(p){return p>60?'var(--accent)':p>30?'var(--yellow)':'var(--red)';}
+// BEGIN performance test UI
+// 4.4.18: sends perf_confirmed / perf_power_pct / perf_torque_pct via the BLE
+// command shim (web/app.js exposes window.ws.send with the same JSON contract
+// as the WLAN WebSocket). Caps enforced firmware-side: 2.500 Nm / 800 kW / 2400 A.
+var performanceTestDraft={confirmed:false,power:0,torque:0};
+function ptSendCmd(cmd,value){
+  try{ws.send(JSON.stringify({cmd:cmd,value:value}));}catch(e){}
+}
+function renderPerformanceTest(){
+  var p=performanceTestDraft;
+  var confirm=document.getElementById('ptConfirm');if(!confirm)return;
+  confirm.checked=p.confirmed;
+  ['Power','Torque'].forEach(function(k){
+    var v=p[k.toLowerCase()],el=document.getElementById('pt'+k);
+    el.disabled=!p.confirmed;el.value=String(v);
+    document.getElementById('pt'+k+'Value').textContent='+'+v+' %';
+  });
+  var act=document.getElementById('ptActivate');
+  act.disabled=!p.confirmed;
+  var small=act.querySelector('small');
+  if(small){
+    small.textContent=p.confirmed
+      ?(p.power||p.torque?'Aktiv · '+ (p.power?'+'+p.power+' % Leistung/Strom ':'') + (p.torque?'+'+p.torque+' % Drehmoment':''):'0 % · keine Änderung')
+      :'Teststreckenbestätigung erforderlich';
+  }
+  document.getElementById('ptState').textContent=p.confirmed
+    ?'Bestätigt · Caps 2.500 Nm · 800 kW · 2.400 A · nicht persistent.'
+    :'Teststreckenbestätigung erforderlich.';
+}
+function resetPerformanceTest(){
+  performanceTestDraft={confirmed:false,power:0,torque:0};
+  ptSendCmd('perf_confirmed',false);
+  renderPerformanceTest();
+}
+function performanceTestConfirm(value){
+  if(value!==true){resetPerformanceTest();return;}
+  performanceTestDraft={confirmed:true,power:0,torque:0};
+  ptSendCmd('perf_confirmed',true);
+  ptSendCmd('perf_power_pct',0);
+  ptSendCmd('perf_torque_pct',0);
+  renderPerformanceTest();
+}
+function performanceTestSet(kind,value){
+  if(!performanceTestDraft.confirmed||(kind!=='power'&&kind!=='torque'))return;
+  if(typeof value!=='number'&&typeof value!=='string')return;
+  if(typeof value==='string'&&!/^\d+$/.test(value))return;
+  var n=Number(value);if(!Number.isInteger(n))return;
+  n=Math.max(0,Math.min(10,n));
+  performanceTestDraft[kind]=n;
+  ptSendCmd(kind==='power'?'perf_power_pct':'perf_torque_pct',n);
+  renderPerformanceTest();
+}
+// Keep the last reading visible, but do not edit it until fresh status arrives.
+function performanceDisconnected(){
+  ['ptConfirm','ptPower','ptTorque','ptActivate','ptReset'].forEach(function(id){
+    var el=document.getElementById(id);if(el)el.disabled=true;
+  });
+  var el=document.getElementById('ptState');
+  if(el)el.textContent='Kein aktueller Status · Einstellungen am Gerät bleiben erhalten.';
+}
+function performanceTestSync(d){
+  if(!d||typeof d.perf_confirmed==='undefined')return;
+  ['ptConfirm','ptReset'].forEach(function(id){var el=document.getElementById(id);if(el)el.disabled=false;});
+  performanceTestDraft.confirmed=!!d.perf_confirmed;
+  if(typeof d.perf_power_pct==='number')performanceTestDraft.power=d.perf_power_pct|0;
+  if(typeof d.perf_torque_pct==='number')performanceTestDraft.torque=d.perf_torque_pct|0;
+  renderPerformanceTest();
+}
+// END performance test UI
+
 // Performance card (read-only, opt-in). Shown state persists per browser.
 var perfShow=false;
 try{perfShow=localStorage.getItem('perfShow')==='1'}catch(e){}
@@ -39,6 +147,23 @@ function perfInit(){
 }
 function pfT(ms){return ms>0?(ms/1000).toFixed(2)+'s':'--';}
 function setTxt(id,t){var e=document.getElementById(id);if(e)e.textContent=t;}
+// BEGIN S/X display only
+var sxExpiry;
+function renderSxPreview(d){
+  var measured=document.getElementById('sxMeasured');
+  if(!measured)return;
+  clearTimeout(sxExpiry);
+  var kw=d.sx_bms_kw;
+  var valid=Number.isFinite(kw)&&kw>=0&&kw<=851.942;
+  var scenario=valid?Math.max(kw,Math.min(790,kw*1.08)):0;
+  function fmt(x){return x.toFixed(2).replace('.',',')+' kW';}
+  measured.textContent=valid?fmt(kw):'–';
+  document.getElementById('sxScenario').textContent=valid?fmt(scenario):'–';
+  document.getElementById('sxDelta').textContent=valid?'+'+fmt(scenario-kw):'–';
+  document.getElementById('sxNote').textContent=valid?'CAN1 · S/X ab 2021':'Keine aktuelle Leistungsfreigabe auf CAN1.';
+  if(valid)sxExpiry=setTimeout(function(){renderSxPreview({});},3000);
+}
+// END S/X display only
 function renderPerf(d){
   if(!perfShow||!d.perf)return;
   var p=d.perf;
@@ -125,47 +250,7 @@ function updateControlsSummary(d){
   e.textContent=items.length?items.join(', '):'Expand to setup';
   e.title=e.textContent;
 }
-// ── Black-box incident recorder (#124) ──
-var bbCaptures=-1,bbNew=false,bbNoteDismissed=false;
-try{bbNoteDismissed=localStorage.getItem('bbNote')==='1'}catch(e){}
-function bbEsc(s){return String(s==null?'':s).replace(/[<>&"]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]})}
-function bbDismiss(){bbNoteDismissed=true;try{localStorage.setItem('bbNote','1')}catch(e){}var n=document.getElementById('bbNote');if(n)n.style.display='none';}
-function bbSeen(){bbNew=false;var bd=document.getElementById('bbBadge');if(bd)bd.style.display='none';}
-function bbSync(d){
-  var b=d.blackbox;if(!b)return;
-  var sw=document.getElementById('swBlackbox');if(sw&&sw!==document.activeElement)sw.checked=!!b.enabled;
-  pill('bbSt',b.enabled,b.save_lowmem?'Speicherfehler':b.queued?'Ereignis vorgemerkt':b.armed?'Capturing':(b.enabled?'Armed':'Off'));
-  var st=document.getElementById('bbStore');
-  if(st)st.textContent=(b.backend||'?')+' · '+(b.psram?'PSRAM':'internal')+' · '+((b.cap||0).toLocaleString())+' frames · '+(b.events||0)+' saved · verworfene Trigger '+(b.missed||0)+(b.save_lowmem?' · Speichern wegen Speichermangel fehlgeschlagen':'');
-  var vw=document.getElementById('bbVolatileWarn');if(vw)vw.style.display=b.volatile?'block':'none';
-  var note=document.getElementById('bbNote');if(note)note.style.display=bbNoteDismissed?'none':'block';
-  var da=document.getElementById('bbDelAll');if(da)da.style.display=(b.events>0)?'block':'none';
-  if(bbCaptures<0){bbCaptures=b.captures;bbRefreshList();}
-  else if(b.captures!==bbCaptures){bbCaptures=b.captures;bbNew=true;bbRefreshList();}
-  var bd=document.getElementById('bbBadge');if(bd)bd.style.display=bbNew?'inline-block':'none';
-}
-function bbRefreshList(){
-  fetch('/blackbox/list').then(function(r){return r.json()}).then(function(a){
-    var el=document.getElementById('bbList');if(!el)return;
-    if(!a||!a.length){el.innerHTML='<div style="font-size:.78em;color:var(--text3);padding:6px 0">No events recorded yet.</div>';return;}
-    a.sort(function(x,y){return (y.name||'').localeCompare(x.name||'')});
-    var h='';
-    a.forEach(function(ev){
-      var s=ev.summary||{},nm=encodeURIComponent(ev.name);
-      h+='<div style="border-top:1px solid var(--border);padding:8px 0">';
-      h+='<div style="font-size:.8em;color:var(--text);font-family:monospace">'+bbEsc(s.detail||s.trigger||'event')+'</div>';
-      h+='<div style="font-size:.72em;color:var(--text3);margin:2px 0">'+bbEsc(s.hw||'')+' · '+(s.frames||0)+' frames · '+bbEsc((s.buses&&s.buses.dual_can)?'dual-CAN':'single')+'</div>';
-      h+='<div style="display:flex;gap:6px;margin-top:4px">';
-      h+='<a class="btn-main btn-blue" style="padding:4px 10px;font-size:.7em;flex:0" href="/blackbox/get?name='+nm+'&type=log" onclick="bbSeen()">.log</a>';
-      h+='<a class="btn-main btn-blue" style="padding:4px 10px;font-size:.7em;flex:0" href="/blackbox/get?name='+nm+'&type=json" onclick="bbSeen()">.json</a>';
-      h+='<button type="button" class="btn-main btn-stop" style="padding:4px 10px;font-size:.7em" onclick="bbDelete(\''+bbEsc(ev.name)+'\')">del</button>';
-      h+='</div></div>';
-    });
-    el.innerHTML=h;
-  }).catch(function(){});
-}
-function bbDelete(n){cmd('blackbox_delete',n);setTimeout(bbRefreshList,400);}
-function bbDeleteAll(){if(confirm('Delete all recorded events from the device?')){cmd('blackbox_delete_all',true);bbSeen();setTimeout(bbRefreshList,400);}}
+function escapeHtml(s){return String(s==null?'':s).replace(/[<>&"]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]})}
 // ── Tap capability checker (#125) ──
 var CAP_MSG={
   nag_killer:['0x370 + DAS state present — gates correctly',
@@ -205,7 +290,7 @@ function capSync(d){
   var h='';
   buses.forEach(function(b){
     h+='<div style="margin-top:8px">';
-    if(dual)h+='<div style="font-size:.78em;color:var(--text2);font-weight:600;margin-bottom:2px">'+bbEsc(b.bus)+' &middot; '+(b.frames||0)+' frames</div>';
+    if(dual)h+='<div style="font-size:.78em;color:var(--text2);font-weight:600;margin-bottom:2px">'+escapeHtml(b.bus)+' &middot; '+(b.frames||0)+' frames</div>';
     h+=capRow('Nag killer','nag_killer',b.nag_killer);
     h+=capRow('AP-First','ap_first',b.ap_first);
     h+=capRow('FSD activate','fsd_activation',b.fsd_activation);
@@ -219,7 +304,7 @@ function capSync(d){
       if(b.body_door)seen.push('mirror read-back');
       if(seen.length)h+='<div style="font-size:.7em;color:var(--text3);padding-top:3px">Reachable frames: '+seen.join(', ')+' (presence only — not proof injection actuates them).</div>';
     }
-    var hint=b.hint?('Best guess: '+bbEsc(b.hint)+' — confirm in Service Mode → CAN Port'):'';
+    var hint=b.hint?('Best guess: '+escapeHtml(b.hint)+' — confirm in Service Mode → CAN Port'):'';
     if(hint)h+='<div style="font-size:.7em;color:var(--text3);padding-top:5px">'+hint+'</div>';
     if(b.hw_unconfirmed)h+='<div style="font-size:.7em;color:var(--yellow);padding-top:3px">HW unconfirmed — 0x399 reading assumed; verdict may change once HW is detected.</div>';
     h+='</div>';
@@ -232,9 +317,52 @@ function ring(p){
   b.style.stroke=socCol(p);
 }
 
+
+// Deflate monitor is strictly presentation-only; never sends a command.
+var deflateMonitorAt=0;
+function clearDeflateMonitor(){
+  deflateMonitorAt=0;
+  var e=document.getElementById('deflateConnection');if(!e)return;
+  e.textContent='Keine aktuellen Statusdaten';
+  ['Gear','Speed','Standstill','Tas','Mode','Gateway','FL','FR','RL','RR'].forEach(function(k){document.getElementById('deflate'+k).textContent='—';});
+}
+function updateDeflateMonitor(d){
+  var e=document.getElementById('deflateConnection');if(!e)return;
+  if(!d||!d.tas_monitor){clearDeflateMonitor();e.textContent='Monitor benötigt Firmware 4.4.13';return;}
+  deflateMonitorAt=Date.now();e.textContent='Statusdaten empfangen · Nur Überwachung';
+  function put(k,v){document.getElementById('deflate'+k).textContent=v;}
+  put('Gear',({1:'P',2:'R',3:'N',4:'D'})[d.suspension_gear]||'Unbekannt');
+  var speed=d.suspension_speed_kph;
+  put('Speed',Number.isFinite(speed)&&speed>=0&&speed<=285?speed.toFixed(1)+' km/h':'Unbekannt');
+  put('Standstill',d.suspension_gear===1&&d.suspension_standstill_source?'Bestätigt · '+d.suspension_standstill_source:'Nicht bestätigt');
+  var p=d.tas_read,m=d.tas_monitor;
+  put('Tas',p&&p.result===2?'Letzter Lesetest positiv':p&&p.result===1?'Lesetest läuft':p&&p.attempts?'Letzter Lesetest ohne positive Antwort':'Noch nicht geprüft');
+  var modes={0:'INIT',1:'SYSTEM_CHECK',2:'SERVICE',3:'ASSEMBLY',4:'DAN',5:'NORMAL',6:'LOW_POWER',7:'DYNO'};
+  put('Mode',p&&p.result===2?String(p.value)+(modes[p.value]?' · '+modes[p.value]+' (Zuordnung vorläufig)':' · unbekannt')+(Number.isFinite(m.read_age_ms)?' · vor '+Math.floor(m.read_age_ms/1000)+' s':''):'Nicht ausgelesen');
+  put('Gateway',typeof m.gateway_live==='string'&&/^[0-9A-F]{8}$/.test(m.gateway_live)?m.gateway_live:'Keine frischen Daten');
+  ['FL','FR','RL','RR'].forEach(function(w,i){var h=Array.isArray(d.suspension_heights)?d.suspension_heights[i]:null;var fresh=Array.isArray(d.suspension_heights_fresh_wheels)&&d.suspension_heights_fresh_wheels[i]===true;put(w,fresh&&Number.isFinite(h)?h+' mm':'—');});
+}
+setInterval(function(){if(deflateMonitorAt&&Date.now()-deflateMonitorAt>3000)clearDeflateMonitor();},500);
+
 function upd(d){
+  if(d.command_result){if(!d.command_result.ok)document.getElementById('suspStatus').textContent=d.command_result.error||'Befehl abgelehnt';return;}
+  var restartNotice=document.getElementById('restartNeeded');
+  if(restartNotice){restartNotice.hidden=!d.firmware_restart_required;}
+
   updateSuspensionControls(d);
+  var probeBtn=document.getElementById('diagReadBtn'),probeStatus=document.getElementById('diagReadStatus');
+  if(probeBtn&&probeStatus){
+    var p=d.tas_read;
+    probeBtn.disabled=!p||!p.ready;
+    if(!p)probeStatus.textContent='Firmware 4.4.12 erforderlich';
+    else{
+      var msg=['Bereit / kein Test','Warte auf Antwort','Positive Antwort','Negative Antwort','Keine Antwort (Timeout)','Gesperrt durch Fahrzeugzustand','Nicht an CAN-Treiber uebergeben','Andere Diagnosekommunikation erkannt'][p.result]||'Unbekannt';
+      probeStatus.textContent=msg+' · Test '+p.attempts+(p.result===2?' · Wert '+p.value:'')+(p.nrc?' · NRC 0x'+Number(p.nrc).toString(16).padStart(2,'0').toUpperCase():'')+(p.reply?' · RX '+p.reply:'')+(p.gateway?' · GTW beim Start (roh): '+p.gateway:'')+(p.elapsed?' · '+p.elapsed+' ms':'');
+      if(!p.ready&&p.result!==1)probeStatus.textContent+=' · Noch nicht bereit (P/Stillstand, Funktionen AUS, Diagnosepause)';
+    }
+  }
   updateOffsetTxStatus(d);
+  updateDeflateMonitor(d);
   if(d && Array.isArray(d.suspension_heights)){
     suspensionPreviewHeights=d.suspension_heights;
     suspensionPreviewAt=Date.now();
@@ -370,14 +498,13 @@ function upd(d){
     document.getElementById('numSleep').value=Math.floor((d.sleep_ms||0)/1000);
 
   updateControlsSummary(d);
-  pill('dumpSt',d.can_dump,d.can_dump?'Recording':'Idle');
 
   // CAN stats
   if(document.getElementById('rxCnt')) document.getElementById('rxCnt').textContent=(d.rx_count||0).toLocaleString();
   if(document.getElementById('txCnt')) document.getElementById('txCnt').textContent=(d.tx_count||0).toLocaleString();
   if(document.getElementById('crcErr')) document.getElementById('crcErr').textContent=d.crc_errors||0;
   if(document.getElementById('crcSplit')) document.getElementById('crcSplit').textContent='RX\u00a0missed\u00a0'+(d.rx_missed_count||0)+' · bus\u00a0'+(d.bus_error_count||0)+' · TX\u00a0fail\u00a0'+(d.tx_failed_count||0);
-  if(document.getElementById('rxService')) document.getElementById('rxService').textContent=(d.can_processing_task?'Independent CAN':(d.can_rx_task?'Independent RX / loop handlers':'Loop RX'))+' · CAN queue lost '+(d.can_rx_queue_dropped||0)+' · log queue lost '+(d.can_observer_dropped||0)+' · CP TX fail '+(d.can_cp_tx_failed||0)+' · MCP overflow events '+(d.can1_overflow_events||0)+' · recent '+Number(d.can1_overflow_per_s||0).toFixed(1)+'/s · RX filters '+(d.can0_filter_mode||'?')+'/'+(d.can1_filter_mode||'?');
+  if(document.getElementById('rxService')) document.getElementById('rxService').textContent=(d.can_processing_task?'Independent CAN':(d.can_rx_task?'Independent RX / loop handlers':'Loop RX'))+' · Logic skipped '+(d.can_logic_skipped||0)+' · CAN queue lost '+(d.can_rx_queue_dropped||0)+' · Capture queue lost '+(d.wifi_capture_dropped||0)+' · Aux queue lost '+(d.can_observer_dropped||0)+' · CP TX fail '+(d.can_cp_tx_failed||0)+' · MCP overflow events '+(d.can2_overflow_events||0)+' · recent '+Number(d.can2_overflow_per_s||0).toFixed(1)+'/s · RX filters '+(d.can0_filter_mode||'?')+'/'+(d.can1_filter_mode||'?')+'/'+(d.can2_filter_mode||'?');
   if(Array.isArray(d.can_buses))document.getElementById('perBusCounts').textContent=d.can_buses.map(function(b,i){return 'CAN'+i+' RX '+b.rx+' TX '+b.tx+' Miss '+b.missed+' Bus '+b.bus+' Fail '+b.failed;}).join(' · ');
   if(document.getElementById('canTiming')) document.getElementById('canTiming').textContent='CAN backlog '+(d.can_rx_buffered||0)+' · max age '+(d.can_rx_max_dispatch_age_ms||0)+' ms · MCP poll gap max '+(d.can_mcp_max_poll_gap_us||0)+' us · handler max '+(d.can_max_handler_us||0)+' us · timer gap max '+(d.can_max_tick_gap_ms||0)+' ms · Web loop max '+Number(d.loop_max_us||0)/1000+' ms · >25ms '+(d.loop_slow||0)+' · '+(d.loop_stage||'--');
   if(document.getElementById('fps')) document.getElementById('fps').textContent=(d.fps||0.0).toFixed(1);
@@ -404,6 +531,7 @@ function upd(d){
   }
 
   // Performance (read-only, opt-in)
+  renderSxPreview(d);
   renderPerf(d);
 
   // Device
@@ -461,20 +589,14 @@ function requestRestart(){
   }).catch(function(){setTimeout(function(){location.reload();},8000);});
 }
 
-function sdFormat(){
-  if(!confirm('Format SD card? All data will be lost.'))return;
-  var btn=document.getElementById('btnFmt');
-  var out=document.getElementById('fmtOut');
-  btn.disabled=true;btn.textContent='FORMATTING\u2026';
-  fetch('/sdformat',{method:'POST'}).then(function(r){return r.json();}).then(function(d){
-    out.style.display='block';
-    out.style.color=d.ok?'var(--accent)':'var(--red)';
-    out.textContent=d.msg+(d.ok?' \u2014 '+d.free_mb+' MB free':'');
-  }).catch(function(){
-    out.style.display='block';out.style.color='var(--red)';out.textContent='Request failed';
-  }).then(function(){
-    btn.disabled=false;btn.textContent='FORMAT SD CARD';
-  });
+function forgetHomeWifi(){
+  var b=document.getElementById('wifiForgetBtn'),info=document.getElementById('wifiForgetInfo');
+  if(!b||b.disabled||!ws||ws.readyState!==1||httpLogRunning)return;
+  if(!confirm('Gespeichertes Heim-WLAN dauerhaft löschen? Der Commander startet neu. Danach direkt mit seinem eigenen Access Point verbinden. AP-Name und AP-Passwort bleiben erhalten.'))return;
+  // Partial wifi_cfg: never overwrite AP settings or unsaved form edits.
+  b.dataset.forgetPending='1';
+  cmd('wifi_cfg',{sta_ssid:'',sta_pass:''});
+  info.textContent='Löschen angefordert. Nach dem Neustart über den Commander-AP verbinden und den Status prüfen.';
 }
 function saveWifi(){
   var s=document.getElementById('wifiSsid').value;
@@ -496,11 +618,18 @@ function cmd(c,v){
     busy = Date.now() + 3000;
   }
 }
+var lowOverrideActive=false;
+function toggleLowOverride(){
+  var el=document.getElementById('lowOverride');
+  if(el.disabled||!ws||ws.readyState!==1)return;
+  el.disabled=true;
+  ws.send(JSON.stringify({cmd:'suspension_low_override',value:lowOverrideActive?0:1}));
+}
 function requestSuspension(level){
   if(!ws||ws.readyState!==1)return;
   document.getElementById('suspVeryLow').disabled=true;
   document.getElementById('suspLow').disabled=true;
-  document.getElementById('suspStatus').textContent='Requesting '+(level===1?'very low':'low')+'...';
+  document.getElementById('suspStatus').textContent='Requesting '+(level===1||lowOverrideActive?'very low':'low')+'...';
   ws.send(JSON.stringify({cmd:'suspension_height',value:level}));
 }
 var suspensionPreviewHeights=[null,null,null,null],suspensionPreviewAt=0;
@@ -509,20 +638,29 @@ var stanceActive=false,suspensionControlsAt=0;
 function updateSuspensionControls(d){
   if(!d)return;
   suspensionControlsAt=Date.now();
+  var option=document.getElementById('lowOverride');
+  var known=typeof d.suspension_low_override==='boolean';
+  if(known)lowOverrideActive=d.suspension_low_override;
+  option.disabled=!known||!!d.suspension_pending;
+  option.setAttribute('aria-checked',String(lowOverrideActive));
+  document.getElementById('lowTarget').textContent=lowOverrideActive?'Low → Very Low':'Low';
+  document.getElementById('stancePlan').textContent=lowOverrideActive?'P sehr tief · kein Anheben in D/R':'Automatik: P sehr tief · D/R tief';
+  document.getElementById('overrideInfo').textContent=lowOverrideActive?'Nur Commander · Kein automatisches Anheben in D/R. Nach Neustart aus.':'Nur Commander · Nach Neustart aus';
   document.getElementById('suspVeryLow').disabled=!d.suspension_ready||!!d.suspension_pending;
   document.getElementById('suspLow').disabled=!d.suspension_ready||!!d.suspension_pending;
   document.getElementById('suspStatus').textContent=(d.suspension_status||'Warten auf Fahrzeugdaten')+
-    (d.suspension_ready?' · Manuell bereit':' · Manuelle Hoehenwahl: P, Stillstand und frische Daten erforderlich');
+    (d.suspension_ready?' · Manuell bereit'+(d.suspension_standstill_source?' · Stillstand: '+d.suspension_standstill_source:''):' · '+(d.suspension_block_reason||'Manuelle Hoehenwahl: P, Stillstand und frische Daten erforderlich'));
   var state=d.suspension_stance_state||0;
   stanceActive=typeof d.suspension_stance_enabled==='boolean'?d.suspension_stance_enabled:[1,2,3,4,6,7].includes(state);
   var button=document.getElementById('suspStance');
+  button.title=d.suspension_stance_available?'':'Stance requires fresh DI speed and gear; manual height can use ESP';
   button.disabled=!stanceActive&&!(d.suspension_stance_available===undefined?d.suspension_ready:d.suspension_stance_available);
   button.setAttribute('aria-pressed',String(stanceActive));
   button.querySelector('span').textContent=stanceActive?'Stance beenden':'Stance Mode';
   document.getElementById('stanceStatus').textContent=[
     'Stance-Automatik ist aus.',
     'P erkannt · warte auf Stillstand und freie CAN-Vorlage fuer Sehr tief.',
-    'Stance aktiv · Sehr tief angefordert; D/R fordert Tief an.',
+    lowOverrideActive?'Sehr tief angefordert · kein Anheben in D/R':'Stance aktiv · Sehr tief angefordert; D/R fordert Tief an.',
     'D/R erkannt · Tief wird angefordert.',
     'Tief gesendet · Automatik bleibt aktiv und wartet auf P.',
     stanceActive?'Stance-Anforderung fehlgeschlagen · Fahrzeughoehe pruefen; naechster Gangwechsel oder aus/ein.':'Stance durch Sperre beendet · Fahrzeughoehe pruefen.',
@@ -566,9 +704,21 @@ function readOffsetPreview(){
   var values=suspensionOffsetWheels.map(function(w){var text=document.getElementById('offset'+w).value.trim();return text===''?NaN:Number(text);});
   return values.every(function(v){return Number.isInteger(v)&&v>=-40&&v<=40;})?values:null;
 }
+function stepWheel(w,step){
+  var input=document.getElementById('offset'+w);
+  if(!input || (step!==1&&step!==-1))return;
+  var start=input.valueAsNumber;
+  input.value=String(Math.max(-40,Math.min(40,(Number.isInteger(start)?start:0)+step)));
+  updateOffsetPreview();
+}
 function updateOffsetPreview(){
   var offsets=readOffsetPreview(),fresh=suspensionPreviewAt!==0&&Date.now()-suspensionPreviewAt<=2000;
   suspensionOffsetWheels.forEach(function(w,i){
+    var input=document.getElementById('offset'+w),v=input.valueAsNumber;
+    var valid=Number.isInteger(v)&&v>=-40&&v<=40;
+    document.getElementById('wheelOffset'+w).textContent=valid?(v>0?'+':'')+v+' mm':'—';
+    document.getElementById('minus'+w).disabled=valid&&v===-40;
+    document.getElementById('plus'+w).disabled=valid&&v===40;
     var out=document.getElementById('height'+w),height=suspensionPreviewHeights[i],wheelFresh=fresh&&suspensionPreviewFresh[i];
     document.getElementById('current'+w).innerHTML=(Number.isFinite(height)?height:'—')+' <small>mm'+(Number.isFinite(height)&&!wheelFresh?' · veraltet':'')+'</small>';
     if(!offsets){out.textContent='Offset: -40 bis +40 mm in 1-mm-Schritten';return;}
@@ -594,10 +744,11 @@ try{
   if(Array.isArray(restoredOffsets)&&restoredOffsets.length===4&&restoredOffsets.every(function(v){return Number.isInteger(v)&&v>=-40&&v<=40;}))
     suspensionOffsetWheels.forEach(function(w,i){document.getElementById('offset'+w).value=restoredOffsets[i];});
 }catch(e){}
+updateOffsetPreview();
 setInterval(updateOffsetPreview,500);
 setInterval(function(){
   if(!suspensionControlsAt||Date.now()-suspensionControlsAt>3000)
-    ['suspVeryLow','suspLow','suspStance'].forEach(function(id){document.getElementById(id).disabled=true;});
+    ['suspVeryLow','suspLow','suspStance','lowOverride'].forEach(function(id){document.getElementById(id).disabled=true;});
 },500);
 function toggleMode(){ cmd('mode',null); }
 function gv(id){ var e=document.getElementById(id); return (e&&e.value.trim()!=='')?e.value.trim():'0'; }
@@ -647,8 +798,8 @@ function logInfo(text,color){
 
 function setHttpLogUi(running){
   var btn=document.getElementById('btnHttpLog');
-  btn.textContent=running?'Stop Logging':'Start Logging';
-  btn.className=running?'btn-main btn-stop':'btn-main btn-blue';
+  btn.textContent=running?'BLE-Aufnahme stoppen & speichern':'BLE-Aufnahme starten';
+  btn.className=running?'btn-main btn-stop':'btn-main log-start';
   pill('httpLogSt',running||!!httpLogSaveUrl,running?'Collecting':(httpLogSaveUrl?'Ready':'Idle'));
 }
 
@@ -707,18 +858,18 @@ setInterval(function(){
 },1000);
 
 // ── Aux status poll (#124) ──
-// blackbox/capability/profile are served on demand from /api/aux, NOT in the
-// hot 1 Hz WS state push. Poll them on a slower timer so the black-box card,
-// Tap Check card and profile suggestion stay live without bloating each push.
+// Capability/profile are served on demand from /api/aux, outside the hot status push.
 var auxBusy=false;
 function auxPoll(){
   if(auxBusy)return;
   auxBusy=true;
   fetch('/api/aux').then(function(r){return r.json()}).then(function(a){
-    if(a){bbSync(a);capSync(a);pmSync(a);}
+    if(a){capSync(a);pmSync(a);}
   }).catch(function(){}).then(function(){auxBusy=false;});
 }
 setInterval(auxPoll,2500);
 
+renderPerformanceTest();
+performanceDisconnected();
 perfInit();
 /* BLE connects only after a user gesture. */
