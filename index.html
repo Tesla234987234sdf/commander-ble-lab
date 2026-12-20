@@ -19,7 +19,7 @@
 <div class="hdr">
   <h1>Tesla FSD</h1>
   <div class="sub">T-Commander CAN &middot; <span id="deviceHost">device.local</span><br>
-    <span class="fwtag" id="fwTag">WEB 4.4.19 · BLE</span>
+    <span class="fwtag" id="fwTag">WEB 4.4.20 · BLE</span>
   </div>
   <div class="cdot" id="dot"></div>
 </div>
@@ -78,7 +78,18 @@
 
 <p id="restartNeeded" hidden role="alert">Update beendet oder abgebrochen: Neustart erforderlich, CAN-Senden bleibt gesperrt.</p>
 <section class="card suspension-card" id="suspensionCard">
-<div class="card-head"><div class="icon ic-b">O</div><h2>Individual Offset Mode</h2><span class="section-badge">±40 mm</span></div>
+<div class="card-head"><div class="icon ic-b">O</div><h2>Rad-Offsets</h2><span class="section-badge">0x20B</span></div>
+<div class="ax-panel">
+<div class="ax-header"><strong>Modulstatus</strong><span id="axMode" role="status">Keine Live-Daten</span></div>
+<div class="ax-pair">
+<div class="ax-box"><span>Vorderachse</span><strong id="axFront">—</strong><output id="axFrontValues">—</output></div>
+<div class="ax-box"><span>Hinterachse</span><strong id="axRear">—</strong><output id="axRearValues">—</output></div>
+</div>
+<div class="ax-header"><span>Offset links / rechts</span><span id="axCount">TX —</span></div>
+<details><summary>Letzte Übertragung und Details</summary><p id="offsetTxStatus" class="section-copy">Keine Live-Daten</p></details>
+</div>
+<div class="ax-label"><span>Gespeichert · VL / VR / HL / HR</span><span id="axSaved">—</span></div>
+<div class="ax-label"><span>Vorschau</span><span>±40 mm</span></div>
 <svg class="offset-car" viewBox="0 0 320 205" role="img" aria-label="Fahrzeug von oben mit den vier eingestellten Vorschau-Offsets">
 <rect x="116" y="8" width="88" height="189" rx="30" fill="#303944" stroke="#64748b"/>
 <path d="M130 53 Q160 40 190 53 L184 85 H136 Z M136 132 H184 L190 159 Q160 168 130 159 Z" fill="#64748b"/>
@@ -111,10 +122,11 @@
 <input id="offsetRR" type="number" min="-40" max="40" step="1" value="0" oninput="updateOffsetPreview()" aria-label="Offset Hinten rechts">
 <button type="button" class="susp-btn" id="plusRR" aria-label="Hinten rechts plus 1 mm" onclick="stepWheel('RR',1)">+</button>
 <output id="heightRR" class="wheel-result">—</output></div>
-<div class="preview-actions"><button class="susp-btn quiet" onclick="saveOffsetPreview()">Offsets speichern</button><button class="susp-btn quiet" onclick="resetOffsetPreview()">Zurücksetzen</button></div>
-<div class="preview-actions"><button id="offsetSend" class="susp-btn" onclick="sendOffsetTest()">Offsets senden (Test)</button><button id="offsetStop" class="susp-btn quiet" onclick="stopOffsetTest()">Offset-Senden stoppen</button></div>
-<p id="offsetTxStatus" class="section-copy">Offset-Senden aus. Zum Test in P aktivieren.</p>
-<p id="offsetNotice" class="section-copy">Eingabe: -40 bis +40 mm in 1-mm-Schritten. 0x20B-Test nur in P bei Stillstand und frischen Fahrzeugdaten. Nach Neustart AUS. Originale bleiben auf dem Bus. Fahrwerkswirkung unbestätigt.</p>
+<div class="preview-actions"><button class="susp-btn quiet" onclick="saveOffsetPreview()">Vorschau speichern</button><button class="susp-btn quiet" onclick="resetOffsetPreview()">Stoppen und zurücksetzen</button></div>
+<div class="preview-actions"><button id="offsetSend" disabled class="susp-btn" onclick="sendOffsetTest()">Offsets senden (Test)</button><button id="offsetStop" class="susp-btn quiet" onclick="stopOffsetTest()">Offset-Senden stoppen</button></div>
+
+<p id="offsetNotice" role="status" class="section-copy"></p>
+<p class="section-copy">Eingabe: -40 bis +40 mm in 1-mm-Schritten. 0x20B-Test nur in P bei Stillstand und frischen Fahrzeugdaten. Nach Neustart AUS. Originale bleiben auf dem Bus. Fahrwerkswirkung unbestätigt.</p>
 </section>
 <section class="card suspension-card" id="heightSettings">
 <div class="card-head"><div class="icon ic-b">F</div><h2>Fahrwerkshöhe</h2></div>

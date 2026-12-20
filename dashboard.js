@@ -61,7 +61,7 @@ function fmt(s){
 }
 function socCol(p){return p>60?'var(--accent)':p>30?'var(--yellow)':'var(--red)';}
 // BEGIN performance test UI
-// 4.4.19: sends perf_confirmed / perf_power_pct / perf_torque_pct via the BLE
+// 4.4.20: sends perf_confirmed / perf_power_pct / perf_torque_pct via the BLE
 // command shim (web/app.js exposes window.ws.send with the same JSON contract
 // as the WLAN WebSocket). Caps enforced firmware-side: 2.500 Nm / 800 kW / 2400 A.
 var performanceTestDraft={confirmed:false,power:0,torque:0};
@@ -82,7 +82,7 @@ function renderPerformanceTest(){
   var small=act.querySelector('small');
   if(small){
     small.textContent=p.confirmed
-      ?(p.power||p.torque?'Aktiv · '+ (p.power?'+'+p.power+' % Leistung/Strom ':'') + (p.torque?'+'+p.torque+' % Drehmoment':''):'0 % · keine Änderung')
+      ?(p.power||p.torque?'Eingestellt · '+ (p.power?'+'+p.power+' % Leistung/Strom ':'') + (p.torque?'+'+p.torque+' % Drehmoment':''):'0 % · keine Änderung')
       :'Teststreckenbestätigung erforderlich';
   }
   document.getElementById('ptState').textContent=p.confirmed
@@ -114,6 +114,7 @@ function performanceTestSet(kind,value){
 }
 // Keep the last reading visible, but do not edit it until fresh status arrives.
 function performanceDisconnected(){
+  perfAt=0;document.getElementById('ptActivate').querySelector('small').textContent='Keine Live-Daten';
   ['ptConfirm','ptPower','ptTorque','ptActivate','ptReset'].forEach(function(id){
     var el=document.getElementById(id);if(el)el.disabled=true;
   });
@@ -123,7 +124,7 @@ function performanceDisconnected(){
 function performanceTestSync(d){
   if(!d||typeof d.perf_confirmed==='undefined')return;
   ['ptConfirm','ptReset'].forEach(function(id){var el=document.getElementById(id);if(el)el.disabled=false;});
-  performanceTestDraft.confirmed=!!d.perf_confirmed;
+  perfAt=Date.now();performanceTestDraft.confirmed=!!d.perf_confirmed;
   if(typeof d.perf_power_pct==='number')performanceTestDraft.power=d.perf_power_pct|0;
   if(typeof d.perf_torque_pct==='number')performanceTestDraft.torque=d.perf_torque_pct|0;
   renderPerformanceTest();
@@ -345,7 +346,7 @@ function updateDeflateMonitor(d){
 setInterval(function(){if(deflateMonitorAt&&Date.now()-deflateMonitorAt>3000)clearDeflateMonitor();},500);
 
 function upd(d){
-  if(d.command_result){if(!d.command_result.ok)document.getElementById('suspStatus').textContent=d.command_result.error||'Befehl abgelehnt';return;}
+  if(d.command_result){if(offsetTask&&d.command_result.offset_stop){if(d.command_result.ok)offsetTask.ack=true;else endOffsetTask(false);}if(!d.command_result.ok)document.getElementById('suspStatus').textContent=d.command_result.error||'Befehl abgelehnt';return;}
   var restartNotice=document.getElementById('restartNeeded');
   if(restartNotice){restartNotice.hidden=!d.firmware_restart_required;}
 
@@ -361,7 +362,7 @@ function upd(d){
       if(!p.ready&&p.result!==1)probeStatus.textContent+=' · Noch nicht bereit (P/Stillstand, Funktionen AUS, Diagnosepause)';
     }
   }
-  updateOffsetTxStatus(d);
+  updateOffsetTxStatus(d);syncOffsetControls(d);
   updateDeflateMonitor(d);
   if(d && Array.isArray(d.suspension_heights)){
     suspensionPreviewHeights=d.suspension_heights;
@@ -653,7 +654,7 @@ function updateSuspensionControls(d){
   var state=d.suspension_stance_state||0;
   stanceActive=typeof d.suspension_stance_enabled==='boolean'?d.suspension_stance_enabled:[1,2,3,4,6,7].includes(state);
   var button=document.getElementById('suspStance');
-  button.title=d.suspension_stance_available?'':'Stance requires fresh DI speed and gear; manual height can use ESP';
+  button.title=d.suspension_stance_available?'':'Stance benötigt aktuelle Gang- und Geschwindigkeitsdaten.';
   button.disabled=!stanceActive&&!(d.suspension_stance_available===undefined?d.suspension_ready:d.suspension_stance_available);
   button.setAttribute('aria-pressed',String(stanceActive));
   button.querySelector('span').textContent=stanceActive?'Stance beenden':'Stance Mode';
@@ -679,6 +680,7 @@ function toggleStance(){
 }
 var suspensionOffsetWheels=['FL','FR','RL','RR'];
 function sendOffsetTest(){
+  if(offsetTask||!offsetAt||Date.now()-offsetAt>3000)return;
   var values=readOffsetPreview(),notice=document.getElementById('offsetNotice');
   if(!values){notice.textContent='Nicht gesendet: nur 1-mm-Schritte von -40 bis +40 mm.';return;}
   if(!ws||ws.readyState!==1){notice.textContent='Nicht gesendet: keine Verbindung zum Modul.';return;}
@@ -687,10 +689,61 @@ function sendOffsetTest(){
   ws.send(JSON.stringify({cmd:'suspension_offsets',value:packed}));
   notice.textContent='Anforderung gesendet. Den bestätigten Modulstatus und die angewendeten Offsets darunter prüfen.';
 }
-function stopOffsetTest(){
-  if(!ws||ws.readyState!==1){document.getElementById('offsetNotice').textContent='Stoppen nicht bestätigt: keine Verbindung zum Modul.';return false;}
-  ws.send(JSON.stringify({cmd:'suspension_offsets',value:0}));
-  return true;
+var offsetTask=null,offsetAt=0,perfAt=0;
+function markAxles(d){
+  var online=d&&typeof d.suspension_offset_enabled==='boolean',enabled=online&&d.suspension_offset_enabled;
+  var mode=document.getElementById('axMode');
+  mode.textContent=online?(enabled?'Eingeschaltet':'Aus'):'Keine Live-Daten';
+  mode.dataset.tone=online?'':'wait';
+  document.getElementById('axCount').textContent=online?'TX '+(d.suspension_offset_sent||0):'TX —';
+  ['axFront','axRear'].forEach(function(key,i){
+    var el=document.getElementById(key), result=enabled?(d.suspension_offset_axle_result||[])[i]:0;
+    el.textContent=online?(['Aus','Wartet auf Daten','An TX übergeben','Pausiert','Höhe ungültig','Sendefehler'][result]||'Keine Achsdaten'):'—';
+    el.dataset.tone=result===2?'ok':result>=4?'error':result?'wait':'';
+    var pair=enabled&&Array.isArray(d.suspension_offset_values)?d.suspension_offset_values.slice(2*i,2*i+2):[];
+    document.getElementById(key+'Values').textContent=pair.length===2?pair.map(function(n){return (n>0?'+':'')+n;}).join(' / ')+' mm':'—';
+  });
+}
+function clearLiveControls(){
+  offsetAt=perfAt=suspensionControlsAt=suspensionPreviewAt=0;
+  suspensionPreviewHeights=[null,null,null,null];updateOffsetPreview();
+  markAxles(null);
+  document.getElementById('offsetTxStatus').textContent='Keine Live-Daten';
+  document.getElementById('offsetSend').disabled=true;
+  document.getElementById('stanceStatus').textContent='Keine Live-Daten';
+  document.getElementById('stanceVehicle').textContent='—';
+  if(offsetTask)endOffsetTask(false);
+  else document.getElementById('offsetNotice').textContent='';
+}
+function endOffsetTask(ok){
+  var task=offsetTask;if(!task)return;
+  clearTimeout(task.timer);offsetTask=null;
+  var note=document.getElementById('offsetNotice');
+  if(!ok)note.textContent='Stopp unbestätigt. Vorschau bleibt erhalten.';
+  else if(task.reset&&JSON.stringify(readOffsetPreview())===task.before){
+    suspensionOffsetWheels.forEach(function(w){document.getElementById('offset'+w).value='0';});
+    updateOffsetPreview();saveOffsetPreview();
+  }else note.textContent='Stopp bestätigt. Vorschau bleibt erhalten.';
+  document.getElementById('offsetSend').disabled=!offsetAt||Date.now()-offsetAt>3000;
+}
+function stopOffsetTest(reset){
+  if(offsetTask)return;
+  var note=document.getElementById('offsetNotice');
+  if(!ws||ws.readyState!==1){note.textContent='Stopp unbestätigt. Vorschau bleibt erhalten.';return;}
+  var task=offsetTask={reset:reset===true,before:JSON.stringify(readOffsetPreview()),ack:false};
+  task.timer=setTimeout(function(){if(task===offsetTask)endOffsetTask(false);},10000);
+  document.getElementById('offsetSend').disabled=true;
+  note.textContent='Stopp angefordert. Warte auf Bestätigung …';
+  try{
+    if(window.requestOffsetStop)window.requestOffsetStop(task);
+    else ws.send(JSON.stringify({cmd:'suspension_offsets',value:0}));
+  }catch(e){endOffsetTask(false);}
+}
+function syncOffsetControls(d){
+  if(typeof d.suspension_offset_enabled!=='boolean')return;
+  offsetAt=Date.now();markAxles(d);
+  if(offsetTask&&offsetTask.ack&&!d.suspension_offset_enabled)endOffsetTask(true);
+  document.getElementById('offsetSend').disabled=!!offsetTask;
 }
 function updateOffsetTxStatus(d){
   if(!d || typeof d.suspension_offset_enabled!=='boolean')return;
@@ -735,23 +788,32 @@ function updateOffsetPreview(){
 function saveOffsetPreview(){
   var values=readOffsetPreview(),notice=document.getElementById('offsetNotice');
   if(!values){notice.textContent='Nicht gespeichert: alle vier Offsets muessen zwischen -40 und +40 mm liegen und ganzzahlig sein.';return;}
-  try{localStorage.setItem('suspensionOffset20BPreviewV1',JSON.stringify(values));notice.textContent='Im Browser gespeichert. Zum Anwenden „Offsets senden“ drücken. Aktive CAN-Offsets stehen im Modulstatus.';}
+  try{localStorage.setItem('suspensionOffset20BPreviewV1',JSON.stringify(values));savedOffsetsLabel(values);notice.textContent='Im Browser gespeichert. Zum Anwenden „Offsets senden“ drücken. Aktive CAN-Offsets stehen im Modulstatus.';}
   catch(e){notice.textContent='Browser-Speicher nicht verfuegbar. Vorschau gilt nur bis zum Neuladen.';}
 }
-function resetOffsetPreview(){
-  if(!stopOffsetTest())return;
-  suspensionOffsetWheels.forEach(function(w){document.getElementById('offset'+w).value=0;});
-  updateOffsetPreview();saveOffsetPreview();
+function resetOffsetPreview(){stopOffsetTest(true);}
+function savedOffsetsLabel(values){
+  document.getElementById('axSaved').textContent=values?values.join(' / ')+' mm':'—';
 }
 try{
   var restoredOffsets=JSON.parse(localStorage.getItem('suspensionOffset20BPreviewV1')||'null');
   if(Array.isArray(restoredOffsets)&&restoredOffsets.length===4&&restoredOffsets.every(function(v){return Number.isInteger(v)&&v>=-40&&v<=40;}))
-    suspensionOffsetWheels.forEach(function(w,i){document.getElementById('offset'+w).value=restoredOffsets[i];});
+    {savedOffsetsLabel(restoredOffsets);suspensionOffsetWheels.forEach(function(w,i){document.getElementById('offset'+w).value=restoredOffsets[i];});}
 }catch(e){}
 updateOffsetPreview();
 setInterval(updateOffsetPreview,500);
 setInterval(function(){
-  if(!suspensionControlsAt||Date.now()-suspensionControlsAt>3000)
+  if(perfAt&&Date.now()-perfAt>3000)performanceDisconnected();
+  if(offsetAt&&Date.now()-offsetAt>3000){
+    offsetAt=0;markAxles(null);
+    document.getElementById('offsetTxStatus').textContent='Keine Live-Daten';
+    document.getElementById('offsetSend').disabled=true;
+  }
+  if(suspensionControlsAt&&Date.now()-suspensionControlsAt>3000){
+    suspensionControlsAt=0;
+    ['suspStatus','stanceVehicle','stanceStatus'].forEach(function(id){document.getElementById(id).textContent='Keine Live-Daten';});
+  }
+  if(!suspensionControlsAt)
     ['suspVeryLow','suspLow','suspStance','lowOverride'].forEach(function(id){document.getElementById(id).disabled=true;});
 },500);
 function toggleMode(){ cmd('mode',null); }

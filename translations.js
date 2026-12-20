@@ -1111,9 +1111,9 @@ window.CommanderTranslations={
       "device.local"
     ],
     [
-      "WEB 4.4.19 · BLE",
-      "WEB 4.4.19 · BLE",
-      "WEB 4.4.19 · BLE"
+      "WEB 4.4.20 · BLE",
+      "WEB 4.4.20 · BLE",
+      "WEB 4.4.20 · BLE"
     ],
     [
       "Bluetooth",
@@ -3349,6 +3349,121 @@ window.CommanderTranslations={
       "Hinten:",
       "Hinten:",
       "Rear:"
+    ],
+    [
+      "Rad-Offsets",
+      "Rad-Offsets",
+      "Wheel offsets"
+    ],
+    [
+      "Modulstatus",
+      "Modulstatus",
+      "Module status"
+    ],
+    [
+      "Keine Live-Daten",
+      "Keine Live-Daten",
+      "No live data"
+    ],
+    [
+      "Vorderachse",
+      "Vorderachse",
+      "Front axle"
+    ],
+    [
+      "Hinterachse",
+      "Hinterachse",
+      "Rear axle"
+    ],
+    [
+      "Offset links / rechts",
+      "Offset links / rechts",
+      "Offset left / right"
+    ],
+    [
+      "Letzte Übertragung und Details",
+      "Letzte Übertragung und Details",
+      "Last transmission and details"
+    ],
+    [
+      "Gespeichert · VL / VR / HL / HR",
+      "Gespeichert · VL / VR / HL / HR",
+      "Saved · FL / FR / RL / RR"
+    ],
+    [
+      "Vorschau",
+      "Vorschau",
+      "Preview"
+    ],
+    [
+      "Vorschau speichern",
+      "Vorschau speichern",
+      "Save preview"
+    ],
+    [
+      "Stoppen und zurücksetzen",
+      "Stoppen und zurücksetzen",
+      "Stop and reset"
+    ],
+    [
+      "Eingeschaltet",
+      "Eingeschaltet",
+      "Enabled"
+    ],
+    [
+      "Wartet auf Daten",
+      "Wartet auf Daten",
+      "Waiting for data"
+    ],
+    [
+      "An TX übergeben",
+      "An TX übergeben",
+      "Sent to TX"
+    ],
+    [
+      "Pausiert",
+      "Pausiert",
+      "Paused"
+    ],
+    [
+      "Höhe ungültig",
+      "Höhe ungültig",
+      "Invalid height"
+    ],
+    [
+      "Keine Achsdaten",
+      "Keine Achsdaten",
+      "No axle data"
+    ],
+    [
+      "Stopp unbestätigt. Vorschau bleibt erhalten.",
+      "Stopp unbestätigt. Vorschau bleibt erhalten.",
+      "Stop not confirmed. Preview retained."
+    ],
+    [
+      "Stopp bestätigt. Vorschau bleibt erhalten.",
+      "Stopp bestätigt. Vorschau bleibt erhalten.",
+      "Stop confirmed. Preview retained."
+    ],
+    [
+      "Stopp angefordert. Warte auf Bestätigung …",
+      "Stopp angefordert. Warte auf Bestätigung …",
+      "Stop requested. Awaiting confirmation …"
+    ],
+    [
+      "Eingestellt",
+      "Eingestellt",
+      "Configured"
+    ],
+    [
+      "Stance benötigt aktuelle Gang- und Geschwindigkeitsdaten.",
+      "Stance benötigt aktuelle Gang- und Geschwindigkeitsdaten.",
+      "Stance requires fresh gear and speed data."
+    ],
+    [
+      "BLE-Zeitüberschreitung. Zustand unbekannt. Bitte erneut verbinden.",
+      "BLE-Zeitüberschreitung. Zustand unbekannt. Bitte erneut verbinden.",
+      "BLE timeout. Device state unknown. Please reconnect."
     ]
   ],
   "fragments": [

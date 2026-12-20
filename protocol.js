@@ -138,10 +138,11 @@ export class CommanderBle extends EventTarget {
     finally { if (this.activeConnectAttempt === attempt) this.activeConnectAttempt = 0; }
   }
   lost() {
+    this.emit('sessionend');
     this.connectAttempt++;
     this.ready = false; this.lines.reset();
     this.event?.removeEventListener('characteristicvaluechanged', this.onNotification);
-    for (const item of this.pending.values()) { clearTimeout(item.timer); item.reject(new Error('BLE-Verbindung getrennt.')); }
+    for (const item of this.pending.values()) { item.reject(new Error('BLE-Verbindung getrennt.')); }
     this.pending.clear();
     this.ack?.reject(new Error('BLE-Verbindung während der Übertragung getrennt.'));
     this.command = null; this.data = null;
@@ -175,7 +176,7 @@ export class CommanderBle extends EventTarget {
     if (!message || typeof message !== 'object') return;
     if (Number.isInteger(message.id) && this.pending.has(message.id)) {
       const item = this.pending.get(message.id);
-      this.pending.delete(message.id); clearTimeout(item.timer);
+      this.pending.delete(message.id);
       message.ok ? item.resolve(message.result) : item.reject(new Error(message.error || 'Befehl abgelehnt.'));
     }
     if (message.type === 'ota_ack' && this.ack) {
@@ -186,20 +187,47 @@ export class CommanderBle extends EventTarget {
     this.emit('message', message);
   }
   request(op, args = {}, timeout = 8000) {
+    // Capture the session before queueing. Never resume a partial line on a new link.
+    const session = this.connectAttempt, channel = this.command;
+    const current = () => this.connectAttempt === session && this.command === channel && channel && this.device?.gatt.connected;
     const run = async () => {
-      if (!this.device?.gatt.connected || !this.command) throw new Error('Kein BLE-Gerät verbunden.');
+      if (!current()) throw new Error('Kein BLE-Gerät verbunden.');
       const id = ++this.sequence;
-      let resolve, reject;
-      const answer = new Promise((yes, no) => { resolve = yes; reject = no; });
-      const timer = setTimeout(() => {
-        this.pending.delete(id); reject(new Error(`Keine Bestätigung für ${op}.`));
-      }, timeout);
-      this.pending.set(id, { resolve, reject, timer });
-      const write = (async () => {
-        for (const chunk of encodeCommand({ id, op, ...args }, 20, this.info?.max_command || 319)) await this.write(this.command, chunk);
-      })();
-      try { const [, response] = await Promise.all([write, answer]); return response; }
-      finally { clearTimeout(timer); this.pending.delete(id); }
+      const chunks = encodeCommand({ id, op, ...args }, 20, this.info?.max_command || 319);
+      let resolve, reject, timer, stopped = false;
+      const answer = new Promise(yes => { resolve = yes; });
+      const stop = () => { stopped = true; reject(new Error('BLE-Verbindung getrennt.')); };
+      const interrupted = new Promise((_, no) => {
+        reject = no;
+        timer = setTimeout(() => {
+          stopped = true;
+          no(new Error('BLE-Zeitüberschreitung. Zustand unbekannt. Bitte erneut verbinden.'));
+          if (current()) this.disconnect();
+        }, timeout);
+      });
+      this.addEventListener('sessionend', stop);
+      // A negative response is also a complete line. Wait for the write to finish.
+      this.pending.set(id, {resolve: value => resolve({value}), reject: error => resolve({error})});
+      const write = async () => {
+        for (const chunk of chunks) {
+          if (stopped || !current()) throw new Error('BLE-Verbindung getrennt.');
+          try { await this.write(channel, chunk); }
+          catch (error) {
+            if (current()) this.disconnect();
+            throw error;
+          }
+        }
+      };
+      try {
+        const [, reply] = await Promise.race([Promise.all([write(), answer]), interrupted]);
+        if (reply.error) throw reply.error;
+        return reply.value;
+      } finally {
+        stopped = true;
+        this.removeEventListener('sessionend', stop);
+        clearTimeout(timer);
+        this.pending.delete(id);
+      }
     };
     const result = this.queue.then(run);
     this.queue = result.catch(() => {});
