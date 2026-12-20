@@ -1111,9 +1111,9 @@ window.CommanderTranslations={
       "device.local"
     ],
     [
-      "WEB 4.4.18 · BLE",
-      "WEB 4.4.18 · BLE",
-      "WEB 4.4.18 · BLE"
+      "WEB 4.4.19 · BLE",
+      "WEB 4.4.19 · BLE",
+      "WEB 4.4.19 · BLE"
     ],
     [
       "Bluetooth",
@@ -3181,9 +3181,9 @@ window.CommanderTranslations={
       "stale"
     ],
     [
-      "Manuelle Hoehenwahl: P, Stillstand und frische Daten erforderlich",
-      "Manuelle Höhenwahl erfordert P, Stillstand und aktuelle Daten.",
-      "Manual height selection requires Park, standstill and fresh data."
+      "Manuelle Hoehenwahl: sendebereiter CAN0 und frische freie Fahrwerksnachricht erforderlich",
+      "Manuelle Hoehenwahl: sendebereiter CAN0 und frische freie Fahrwerksnachricht erforderlich",
+      "Manual height selection: CAN0 ready to send and a fresh idle suspension frame required"
     ],
     [
       "Monitor benötigt Firmware 4.4.13",
@@ -3314,6 +3314,41 @@ window.CommanderTranslations={
       "Invalid height option",
       "Ungültige Höhenoption",
       "Invalid height option"
+    ],
+    [
+      "Aktiv; zuletzt an TX übergeben",
+      "Aktiv; zuletzt an TX übergeben",
+      "Active; last handed to TX"
+    ],
+    [
+      "Pausiert: Freigabe fehlt",
+      "Pausiert: Freigabe fehlt",
+      "Paused: authorization unavailable"
+    ],
+    [
+      "Höhenwert ungültig",
+      "Höhenwert ungültig",
+      "Invalid height value"
+    ],
+    [
+      "Wartet auf Originalnachricht",
+      "Wartet auf Originalnachricht",
+      "Waiting for original frame"
+    ],
+    [
+      "Sendefehler",
+      "Sendefehler",
+      "Send error"
+    ],
+    [
+      "Vorne:",
+      "Vorne:",
+      "Front:"
+    ],
+    [
+      "Hinten:",
+      "Hinten:",
+      "Rear:"
     ]
   ],
   "fragments": [
@@ -3598,9 +3633,9 @@ window.CommanderTranslations={
       "Manual control ready"
     ],
     [
-      "Manuelle Hoehenwahl: P, Stillstand und frische Daten erforderlich",
-      "Manuelle Höhenwahl: P, Stillstand und frische Daten erforderlich",
-      "Manual height selection requires P, standstill and fresh data"
+      "Manuelle Hoehenwahl: sendebereiter CAN0 und frische freie Fahrwerksnachricht erforderlich",
+      "Manuelle Hoehenwahl: sendebereiter CAN0 und frische freie Fahrwerksnachricht erforderlich",
+      "Manual height selection: CAN0 ready to send and a fresh idle suspension frame required"
     ],
     [
       "Geschwindigkeit unbekannt",

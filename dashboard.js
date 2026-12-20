@@ -61,7 +61,7 @@ function fmt(s){
 }
 function socCol(p){return p>60?'var(--accent)':p>30?'var(--yellow)':'var(--red)';}
 // BEGIN performance test UI
-// 4.4.18: sends perf_confirmed / perf_power_pct / perf_torque_pct via the BLE
+// 4.4.19: sends perf_confirmed / perf_power_pct / perf_torque_pct via the BLE
 // command shim (web/app.js exposes window.ws.send with the same JSON contract
 // as the WLAN WebSocket). Caps enforced firmware-side: 2.500 Nm / 800 kW / 2400 A.
 var performanceTestDraft={confirmed:false,power:0,torque:0};
@@ -649,7 +649,7 @@ function updateSuspensionControls(d){
   document.getElementById('suspVeryLow').disabled=!d.suspension_ready||!!d.suspension_pending;
   document.getElementById('suspLow').disabled=!d.suspension_ready||!!d.suspension_pending;
   document.getElementById('suspStatus').textContent=(d.suspension_status||'Warten auf Fahrzeugdaten')+
-    (d.suspension_ready?' · Manuell bereit'+(d.suspension_standstill_source?' · Stillstand: '+d.suspension_standstill_source:''):' · '+(d.suspension_block_reason||'Manuelle Hoehenwahl: P, Stillstand und frische Daten erforderlich'));
+    (d.suspension_ready?' · Manuell bereit'+(d.suspension_standstill_source?' · Stillstand: '+d.suspension_standstill_source:''):' · '+(d.suspension_block_reason||'Manuelle Hoehenwahl: sendebereiter CAN0 und frische freie Fahrwerksnachricht erforderlich'));
   var state=d.suspension_stance_state||0;
   stanceActive=typeof d.suspension_stance_enabled==='boolean'?d.suspension_stance_enabled:[1,2,3,4,6,7].includes(state);
   var button=document.getElementById('suspStance');
@@ -698,6 +698,10 @@ function updateOffsetTxStatus(d){
   var text=(d.suspension_offset_enabled?'Offset-Senden EIN · ':'Offset-Senden AUS · ')+(labels[d.suspension_offset_result]||'Unbekannt')+' · TX '+(d.suspension_offset_sent||0);
   if(Array.isArray(d.suspension_offset_values))text+=' · VL/VR/HL/HR: '+d.suspension_offset_values.join('/')+' mm';
   if(Array.isArray(d.suspension_offset_last_tx_mm))text+=' · Zuletzt an TX übergeben VL/VR/HL/HR: '+d.suspension_offset_last_tx_mm.map(function(v){return Number.isFinite(v)?v:'—';}).join('/')+' mm';
+  if(Array.isArray(d.suspension_offset_axle_result)){
+    var axleLabels=['Aus','Wartet auf Originalnachricht','Aktiv; zuletzt an TX übergeben','Pausiert: Freigabe fehlt','Höhenwert ungültig','Sendefehler'];
+    text+=' · Vorne: '+(axleLabels[d.suspension_offset_axle_result[0]]||'Unbekannt')+' · Hinten: '+(axleLabels[d.suspension_offset_axle_result[1]]||'Unbekannt');
+  }
   document.getElementById('offsetTxStatus').textContent=text;
 }
 function readOffsetPreview(){

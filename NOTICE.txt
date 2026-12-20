@@ -5,7 +5,7 @@ including the user's local IDFILTER-MARKER-V8 changes.
 The upstream project provides these sources under the GNU General Public
 License, version 3 or (at your option) any later version. See LICENSE.
 
-This version replaces the HTTP/WebSocket transport with a BLE bench-board
-adapter. Vehicle controls unsupported by the bench firmware are disabled.
-All vehicle/CAN status data supplied by the bench firmware is simulated.
+This version adapts the HTTP/WebSocket dashboard to BLE for Commander C6
+firmware. A connected vehicle controller supplies real CAN/status data.
+Mock devices used by the automated browser tests supply simulated data.
 The website's complete HTML, CSS and JavaScript source is distributed here.
