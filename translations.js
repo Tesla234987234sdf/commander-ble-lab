@@ -18,7 +18,7 @@ window.CommanderTranslations={
     ["Kein aktueller TAS-Status", "Kein aktueller TAS-Status", "No recent TAS status"],
     ["Bei D fordert der Commander einen Stopp an. Für NORMAL das Fahrzeug-Service-Menü verwenden und den Live-Status prüfen.", "Bei D fordert der Commander einen Stopp an. Für NORMAL das Fahrzeug-Service-Menü verwenden und den Live-Status prüfen.", "In Drive, Commander requests a stop. Use the vehicle service menu for NORMAL and verify live status."],
     ["Parkstellung · Höhenwahl, Rad-Offsets und DEFLATE ausprobieren.", "Parkstellung · Höhenwahl, Rad-Offsets und DEFLATE ausprobieren.", "Park · Try height selection, wheel offsets and DEFLATE."],
-    ["Fahrt mit Beschleunigung und Rekuperation. Zum Bedienen des Fahrwerks Parken wählen.", "Fahrt mit Beschleunigung und Rekuperation. Zum Bedienen des Fahrwerks Parken wählen.", "Driving with acceleration and regeneration. Select Park to use suspension controls."],
+    ["Fahrt mit Beschleunigung und Rekuperation. Tief, Sehr tief und die Umleitung von Tief auf Sehr tief sind verfügbar.", "Fahrt mit Beschleunigung und Rekuperation. Tief, Sehr tief und die Umleitung von Tief auf Sehr tief sind verfügbar.", "Driving with acceleration and regeneration. Low, Very Low and Low to Very Low are available."],
     ["SERVICE · Für die simulierte Rückkehr „TAS-Rückkehr“ wählen.", "SERVICE · Für die simulierte Rückkehr „TAS-Rückkehr“ wählen.", "SERVICE · Select TAS recovery to simulate returning to normal."],
     ["Stopp abgelehnt · TAS bleibt in SERVICE", "Stopp abgelehnt · TAS bleibt in SERVICE", "Stop rejected · TAS remains in SERVICE"],
     ["NORMAL gemeldet · Fahrwerk hebt an", "NORMAL gemeldet · Fahrwerk hebt an", "NORMAL reported · Suspension rising"],

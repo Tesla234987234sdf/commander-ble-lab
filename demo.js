@@ -21,10 +21,14 @@ document.addEventListener('click',e=>{
   if(el&&!allowed.has(el.id)){e.preventDefault();e.stopImmediatePropagation();}
 },true);
 let scenario,origin,previous,height,goal,offsets,enabled,count,answer,probe,lowOverride;
+function manualHeightAvailable(){
+  return (scenario==='Park'||scenario==='Drive')&&!answer.active&&!answer.held;
+}
 function select(next){
+  const keepHeight=(next==='Park'||next==='Drive')&&manualHeightAvailable();
   scenario=next;previous=origin=performance.now();
-  height=next==='Tas'?-55:-16;goal=height;
-  offsets=[0,0,0,0];count=0;enabled=false;lowOverride=false;
+  if(!keepHeight){height=next==='Tas'?-55:-16;goal=height;lowOverride=false;}
+  offsets=[0,0,0,0];count=0;enabled=false;
   answer={active:false,held:false,start:false,reply:0,result:0,nrc:0};
   probe={result:0,attempts:0};
   for(const key of ['Park','Drive','Tas'])$('demo'+key).setAttribute('aria-pressed',String(key===next));
@@ -51,7 +55,7 @@ function tick(){
   const d={simulated:true,fw_version:'WEB 4.4.22 · DEMO',hw_version:2,can_vehicle_detected:true,
     sx_bms_kw:706,bms:{seen:true,soc,voltage,current:power*1000/voltage,temp_min:32,temp_max:36},
     bms_hv_seen:100+Math.floor(t*10),bms_soc_seen:50+Math.floor(t),bms_thermal_seen:30+Math.floor(t),
-    suspension_ready:park,suspension_gear:driving?4:1,suspension_speed_kph:speed,
+    suspension_ready:manualHeightAvailable(),suspension_gear:driving?4:1,suspension_speed_kph:speed,
     suspension_standstill_source:driving?'':'Demo',suspension_heights:wheels,suspension_heights_fresh:true,
     suspension_heights_fresh_wheels:[true,true,true,true],suspension_low_override:lowOverride,
     suspension_status:service?'SERVICE':settled?'Zielniveau erreicht':'Regelung aktiv',
@@ -62,10 +66,10 @@ function tick(){
   $('demoGear').textContent=driving?'D':'P';$('demoSpeed').textContent=speed;
   $('demoSoc').textContent=Math.round(soc);$('demoPower').textContent=power;
   const info=replay?(t<1?'SERVICE · DEFLATE aktiv':t<5?'Stopp abgelehnt · TAS bleibt in SERVICE':settled?'NORMAL · Zielniveau erreicht':'NORMAL gemeldet · Fahrwerk hebt an'):
-    driving?'Fahrt mit Beschleunigung und Rekuperation. Zum Bedienen des Fahrwerks Parken wählen.':
+    driving?'Fahrt mit Beschleunigung und Rekuperation. Tief, Sehr tief und die Umleitung von Tief auf Sehr tief sind verfügbar.':
     service?'SERVICE · Für die simulierte Rückkehr „TAS-Rückkehr“ wählen.':'Parkstellung · Höhenwahl, Rad-Offsets und DEFLATE ausprobieren.';
   if($('demoInfo').textContent!==info)$('demoInfo').textContent=info;
-  if(!park)$('lowOverride').disabled=true;
+  if(!manualHeightAvailable())$('lowOverride').disabled=true;
   if(!park||enabled){$('deflateStart').disabled=true;$('deflateConfirm').disabled=true;}
   if(driving||replay)$('deflateNormal').disabled=true;
   $('offsetStop').disabled=!park||!!window.offsetTask;
@@ -76,9 +80,11 @@ function tick(){
 window.ws={readyState:1,send(text){
   const {cmd,value}=JSON.parse(text);
   if(cmd==='tas_read_once'){probe={attempts:1,result:2,value:answer.held?2:5};}
-  if(scenario==='Park'){
+  if(manualHeightAvailable()){
     if(cmd==='suspension_low_override')lowOverride=!!value;
-    if(cmd==='suspension_height'&&!answer.held)goal=value===1||lowOverride?-34:-16;
+    if(cmd==='suspension_height')goal=value===1||lowOverride?-34:-16;
+  }
+  if(scenario==='Park'){
     if(cmd==='suspension_offsets'&&!answer.held){
       enabled=!!value;offsets=offsets.map((_,k)=>enabled?((value>>>(7*k))&127)-40:0);
       if(!enabled&&window.offsetTask)window.offsetTask.ack=true;
