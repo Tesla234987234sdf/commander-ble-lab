@@ -319,18 +319,52 @@ function ring(p){
 }
 
 
-// Deflate monitor is strictly presentation-only; never sends a command.
-var deflateMonitorAt=0;
+// Deflate control. Backend rechecks P immediately before start transmission.
+var deflateCanStart=false,deflateConnected=false,deflateMonitorAt=0;
+function refreshDeflateButtons(){
+ var box=document.getElementById('deflateConfirm');
+ box.disabled=!deflateConnected||!deflateCanStart;
+ document.getElementById('deflateStart').disabled=box.disabled||!box.checked;
+ document.getElementById('deflateNormal').disabled=!deflateConnected;
+}
+function deflateAck(ok){
+ document.getElementById('deflateAck').textContent=ok?'':'Commander hat die Anfrage abgelehnt oder die Verbindung ist unterbrochen.';
+}
+function requestDeflate(start){
+ var box=document.getElementById('deflateConfirm');
+ if(!deflateConnected || (start&&(!deflateCanStart||!box.checked)))return;
+ if(Date.now()-deflateMonitorAt>3000){clearDeflateMonitor();return;}
+ box.checked=false;refreshDeflateButtons();
+ document.getElementById('deflateAck').textContent='Anfrage ausstehend';
+ try{if(cmd('tas_deflate',start)===false)deflateAck(false);}catch(e){deflateAck(false);}
+}
 function clearDeflateMonitor(){
-  deflateMonitorAt=0;
-  var e=document.getElementById('deflateConnection');if(!e)return;
-  e.textContent='Keine aktuellen Statusdaten';
-  ['Gear','Speed','Standstill','Tas','Mode','Gateway','FL','FR','RL','RR'].forEach(function(k){document.getElementById('deflate'+k).textContent='—';});
+ deflateMonitorAt=0;deflateCanStart=false;deflateConnected=false;
+ document.getElementById('deflateConfirm').checked=false;refreshDeflateButtons();
+ var e=document.getElementById('deflateConnection');if(!e)return;
+ e.textContent='Keine aktuellen Statusdaten';
+ ['Gear','Speed','Standstill','Tas','Mode','Gateway','FL','FR','RL','RR','Live','Level'].forEach(function(k){document.getElementById('deflate'+k).textContent='-';});
+ document.getElementById('deflateResult').textContent='Status unbekannt';
+ document.getElementById('deflateAck').textContent='';
 }
 function updateDeflateMonitor(d){
   var e=document.getElementById('deflateConnection');if(!e)return;
-  if(!d||!d.tas_monitor){clearDeflateMonitor();e.textContent='Monitor benötigt Firmware 4.4.13';return;}
-  deflateMonitorAt=Date.now();e.textContent='Statusdaten empfangen · Nur Überwachung';
+  if(!d||!d.tas_monitor){clearDeflateMonitor();return;}
+  var f=d.tas_deflate||{};
+  deflateMonitorAt=Date.now();
+  deflateConnected=Number.isInteger(f.reply)&&Number.isInteger(f.mode);
+  e.textContent=deflateConnected?'Statusdaten empfangen':'TAS-R\u00fcckmeldung ben\u00f6tigt Firmware 4.4.22';
+  deflateCanStart=deflateConnected&&d.suspension_gear===1&&!!d.suspension_standstill_source&&!f.active&&!f.held;
+  if(!deflateCanStart)document.getElementById('deflateConfirm').checked=false;
+  refreshDeflateButtons();
+  var op=f.start?'DEFLATE':'Stopp';
+  var responses=['Keine Anfrage',op+' gesendet, Antwort ausstehend',op+' vom TAS positiv beantwortet',
+    op+' vom TAS abgelehnt (NRC 0x'+Number(f.nrc||0).toString(16).padStart(2,'0')+')',
+    op+' ohne Antwort','Weitere Diagnose aktiv, Zuordnung unklar','Senden fehlgeschlagen'];
+  var result=f.result===3?'Anfrage blockiert':f.result===4?'Senden fehlgeschlagen':responses[f.reply]||'Unbekannt';
+  document.getElementById('deflateResult').textContent=result;
+  put('Live',({0:'INIT',1:'SYSTEM CHECK',2:'SERVICE',3:'ASSEMBLY',4:'DAN',5:'NORMAL',6:'LOW POWER',7:'DYNO'})[f.mode]||'Kein aktueller TAS-Status');
+  put('Level',f.mode===5&&f.settled===true?'Zielniveau erreicht, Regelung inaktiv':f.mode===5?'Zielniveau noch nicht best\u00e4tigt':'Nicht best\u00e4tigt');
   function put(k,v){document.getElementById('deflate'+k).textContent=v;}
   put('Gear',({1:'P',2:'R',3:'N',4:'D'})[d.suspension_gear]||'Unbekannt');
   var speed=d.suspension_speed_kph;
@@ -346,6 +380,7 @@ function updateDeflateMonitor(d){
 setInterval(function(){if(deflateMonitorAt&&Date.now()-deflateMonitorAt>3000)clearDeflateMonitor();},500);
 
 function upd(d){
+  if(d.command_result&&d.command_result.cmd==='tas_deflate'){deflateAck(d.command_result.ok);return;}
   if(d.command_result){if(offsetTask&&d.command_result.offset_stop){if(d.command_result.ok)offsetTask.ack=true;else endOffsetTask(false);}if(!d.command_result.ok)document.getElementById('suspStatus').textContent=d.command_result.error||'Befehl abgelehnt';return;}
   var restartNotice=document.getElementById('restartNeeded');
   if(restartNotice){restartNotice.hidden=!d.firmware_restart_required;}
@@ -614,6 +649,7 @@ function saveWifi(){
   }
 }
 function cmd(c,v){
+  if(!ws||ws.readyState!==1)return false;
   if(ws&&ws.readyState===1) {
     ws.send(JSON.stringify({cmd:c,value:v}));
     busy = Date.now() + 3000;
@@ -927,7 +963,7 @@ setInterval(function(){
 // Capability/profile are served on demand from /api/aux, outside the hot status push.
 var auxBusy=false;
 function auxPoll(){
-  if(auxBusy)return;
+  if(auxBusy||new URLSearchParams(location.search).get('demo')==='1')return;
   auxBusy=true;
   fetch('/api/aux').then(function(r){return r.json()}).then(function(a){
     if(a){capSync(a);pmSync(a);}

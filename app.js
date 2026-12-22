@@ -1,11 +1,19 @@
 import { CommanderBle, errorText } from './protocol.js';
-const $=id=>document.getElementById(id),ble=new CommanderBle();
+const $=id=>document.getElementById(id);
+if(new URLSearchParams(location.search).get('demo')==='1'){
+  import('./demo.js').catch(e=>{ $('bleError').textContent='Demo konnte nicht geladen werden. '+e.message; });
+}else{
+const ble=new CommanderBle();
+$('demoButton').onclick=()=>{
+  if(ble.ready||connecting||transfer||logTask||window.httpLogRunning)return;
+  const url=new URL(location.href);url.searchParams.set('demo','1');location.assign(url);
+};
 let wifiPending=false;
 let status,connecting=false,transfer=false,uploadAbort,logTask,stopping=false,generation=0,drops=0,waitingWorker;
 const defaults=new Map([...document.querySelectorAll('button,input,select')].map(el=>[el,el.disabled]));
 const available=()=>ble.ready&&ble.info?.dashboard==='c6-4.0.0';
 const notice=text=>{$('bleError').textContent=text;},fail=e=>notice(errorText(e));
-function lock(){if(!window.offsetAt||window.offsetTask)$('offsetSend').disabled=true;for(const el of defaults.keys())if(!el.hasAttribute('data-ble-independent')&&(!available()||transfer))el.disabled=true;$('connectButton').disabled=connecting||ble.ready||transfer;$('disconnectButton').disabled=!ble.ready||transfer;$('cancelUpload').disabled=!uploadAbort;$('swWifiEnabled').disabled=!available()||transfer||wifiPending||typeof status?.wifi_enabled!=='boolean'||!!status?.wifi_switch_blocked;$('reloadApp').disabled=transfer||window.httpLogRunning;for(const id of ['swDump'])if($(id))$(id).disabled=true;}
+function lock(){$("demoButton").disabled=!!(connecting||ble.ready||transfer||logTask||window.httpLogRunning);if(!window.offsetAt||window.offsetTask)$('offsetSend').disabled=true;for(const el of defaults.keys())if(!el.hasAttribute('data-ble-independent')&&(!available()||transfer))el.disabled=true;$('connectButton').disabled=connecting||ble.ready||transfer;$('disconnectButton').disabled=!ble.ready||transfer;$('cancelUpload').disabled=!uploadAbort;$('swWifiEnabled').disabled=!available()||transfer||wifiPending||typeof status?.wifi_enabled!=='boolean'||!!status?.wifi_switch_blocked;$('reloadApp').disabled=transfer||window.httpLogRunning;for(const id of ['swDump'])if($(id))$(id).disabled=true;}
 function restore(){for(const [el,disabled]of defaults)el.disabled=disabled;}
 function render(d){if(!available()||d.simulated!==false)return;status=d;
  if(typeof d.wifi_enabled==='boolean'){
@@ -13,7 +21,7 @@ function render(d){if(!available()||d.simulated!==false)return;status=d;
   const phases={off:'Aus · Bluetooth bleibt verbunden',ap:'An · eigener WLAN-Zugang',sta:'An · mit WLAN-Netz verbunden',connecting:'An · Verbindung zum WLAN-Netz wird aufgebaut',retry:'An · erneuter Verbindungsversuch geplant',error:'WLAN-Fehler'};
   $('wifiRadioState').textContent=(phases[d.wifi_phase]||(d.wifi_radio_active?'An':'Aus'))+(d.wifi_error?' · '+d.wifi_error:'')+(d.wifi_switch_blocked?' · Umschalten während Update/WLAN-Aufnahme gesperrt':'');
  }else{$('swWifiEnabled').checked=false;$('wifiRadioState').textContent='WLAN-Schalter benötigt die C6-BLE-Firmware 4.1.0. Die übrige Bedienung bleibt verfügbar.';}
-if(d.ble_log)d.http_can_stream={...d.http_can_stream,...d.ble_log};window.initWifi(d);window.upd(d);if(window.performanceTestSync)window.performanceTestSync(d);$('deviceHost').textContent=ble.device.name;$('fwTag').textContent='WEB 4.4.20 · BLE';$('intervalSelect').value=String(d.interval_ms||1000);if($('httpLogDrop'))$('httpLogDrop').textContent=`${d.ble_log?.dropped||drops} BLE-Pufferverluste`;lock();}
+if(d.ble_log)d.http_can_stream={...d.http_can_stream,...d.ble_log};window.initWifi(d);window.upd(d);if(window.performanceTestSync)window.performanceTestSync(d);$('deviceHost').textContent=ble.device.name;$('fwTag').textContent='WEB 4.4.22 · BLE';$('intervalSelect').value=String(d.interval_ms||1000);if($('httpLogDrop'))$('httpLogDrop').textContent=`${d.ble_log?.dropped||drops} BLE-Pufferverluste`;lock();}
 async function control(cmd,value){if(!available()||transfer)throw Error('Commander zuerst über Bluetooth verbinden.');let accepted=false;try{await ble.request('control',{cmd,...(value===undefined?{}:{value})});accepted=true;notice('');}finally{window.busy=0;if(!accepted&&ble.ready)await ble.request('get_status').catch(()=>{});}}
 window.requestOffsetStop=async task=>{
   try{
@@ -23,7 +31,7 @@ window.requestOffsetStop=async task=>{
     await ble.request('get_status');
   }catch(e){if(window.offsetTask===task)window.endOffsetTask(false);fail(e);}
 };
-window.ws={readyState:0,send(text){try{const {cmd,value}=JSON.parse(text);control(cmd,value).catch(fail);}catch(e){fail(e);}}};
+window.ws={readyState:0,send(text){try{const {cmd,value}=JSON.parse(text);control(cmd,value).then(()=>{if(cmd==='tas_deflate')window.deflateAck(true);}).catch(e=>{if(cmd==='tas_deflate')window.deflateAck(false);fail(e);});}catch(e){fail(e);}}};
 $('connectButton').onclick=async()=>{connecting=true;notice('');lock();try{await ble.choose();if(!available()){ble.disconnect();throw Error('Diese Oberfläche benötigt die neue C6-BLE-Firmware 4.0.0. Die alte BLE-Lab-Firmware bietet nicht alle Optionen.');}restore();window.performanceDisconnected();window.ws.readyState=1;$('connectionBadge').textContent='BLE verbunden';$('connectionBadge').className='pill on';$('deviceName').textContent=`${ble.device.name} · ${ble.info.firmware} · ${ble.info.can_count} CAN-Kanäle`;$('dot').className='cdot';$('connErr').style.display='none';notice('');await ble.request('get_status');window.auxPoll();}catch(e){if(e?.name!=='NotFoundError')fail(e);}finally{connecting=false;lock();}};
 $('disconnectButton').onclick=()=>ble.disconnect();
 $('swWifiEnabled').onchange=async e=>{if(wifiPending)return;wifiPending=true;lock();try{await control('wifi_enabled',e.target.checked);}catch(error){fail(error);}finally{wifiPending=false;if(status)render(status);lock();}};
@@ -44,3 +52,5 @@ document.addEventListener('submit',e=>e.preventDefault());window.addEventListene
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(r=>{if(!r)return;const show=w=>{waitingWorker=w;$('updateNotice').hidden=false;};if(r.waiting)show(r.waiting);r.addEventListener('updatefound',()=>{const w=r.installing;w?.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)show(w);});});}).catch(fail);
 navigator.serviceWorker?.addEventListener('controllerchange',()=>location.reload());
 $('reloadApp').onclick=()=>{if(!transfer&&!window.httpLogRunning){if(waitingWorker)waitingWorker.postMessage({type:'SKIP_WAITING'});else location.reload();}};
+
+}

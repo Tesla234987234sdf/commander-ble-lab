@@ -47,6 +47,7 @@
   "suspension_low_override",
   "suspension_offsets",
   "suspension_stance",
+  "tas_deflate",
   "tas_read_once",
   "tlssc_restore",
   "track_cmp_overclock",

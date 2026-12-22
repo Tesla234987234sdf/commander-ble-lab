@@ -1,5 +1,29 @@
 window.CommanderTranslations={
   "entries": [
+    ["Demo starten · Fahrzeug simulieren", "Demo starten · Fahrzeug simulieren", "Start demo · Simulate vehicle"],
+    ["Demo beenden", "Demo beenden", "Exit demo"],
+    ["Parken", "Parken", "Park"],
+    ["Fahrt", "Fahrt", "Drive"],
+    ["TAS-Rückkehr", "TAS-Rückkehr", "TAS recovery"],
+    ["Akku · %", "Akku · %", "Battery · %"],
+    ["Leistung · kW", "Leistung · kW", "Power · kW"],
+    ["Simulierte Daten · Bluetooth und Fahrzeugzugriff aus", "Simulierte Daten · Bluetooth und Fahrzeugzugriff aus", "Simulated data · Bluetooth and vehicle access off"],
+    ["Fahrzeug ist angehoben und abgestützt", "Fahrzeug ist angehoben und abgestützt", "Vehicle is raised and supported"],
+    ["P und Stillstand", "P und Stillstand", "Park and standstill"],
+    ["STOPP", "STOPP", "STOP"],
+    ["Routine beenden", "Routine beenden", "Stop routine"],
+    ["Niveau ·", "Niveau ·", "Level ·"],
+    ["Zielniveau erreicht, Regelung inaktiv", "Zielniveau erreicht, Regelung inaktiv", "Target level reached, leveling inactive"],
+    ["Zielniveau noch nicht bestätigt", "Zielniveau noch nicht bestätigt", "Target level not yet confirmed"],
+    ["Kein aktueller TAS-Status", "Kein aktueller TAS-Status", "No recent TAS status"],
+    ["Bei D fordert der Commander einen Stopp an. Für NORMAL das Fahrzeug-Service-Menü verwenden und den Live-Status prüfen.", "Bei D fordert der Commander einen Stopp an. Für NORMAL das Fahrzeug-Service-Menü verwenden und den Live-Status prüfen.", "In Drive, Commander requests a stop. Use the vehicle service menu for NORMAL and verify live status."],
+    ["Parkstellung · Höhenwahl, Rad-Offsets und DEFLATE ausprobieren.", "Parkstellung · Höhenwahl, Rad-Offsets und DEFLATE ausprobieren.", "Park · Try height selection, wheel offsets and DEFLATE."],
+    ["Fahrt mit Beschleunigung und Rekuperation. Zum Bedienen des Fahrwerks Parken wählen.", "Fahrt mit Beschleunigung und Rekuperation. Zum Bedienen des Fahrwerks Parken wählen.", "Driving with acceleration and regeneration. Select Park to use suspension controls."],
+    ["SERVICE · Für die simulierte Rückkehr „TAS-Rückkehr“ wählen.", "SERVICE · Für die simulierte Rückkehr „TAS-Rückkehr“ wählen.", "SERVICE · Select TAS recovery to simulate returning to normal."],
+    ["Stopp abgelehnt · TAS bleibt in SERVICE", "Stopp abgelehnt · TAS bleibt in SERVICE", "Stop rejected · TAS remains in SERVICE"],
+    ["NORMAL gemeldet · Fahrwerk hebt an", "NORMAL gemeldet · Fahrwerk hebt an", "NORMAL reported · Suspension rising"],
+    ["NORMAL · Zielniveau erreicht", "NORMAL · Zielniveau erreicht", "NORMAL · Target level reached"],
+
     [
       "T-Commander CAN ·",
       "T-Commander CAN ·",
@@ -1111,9 +1135,9 @@ window.CommanderTranslations={
       "device.local"
     ],
     [
-      "WEB 4.4.20 · BLE",
-      "WEB 4.4.20 · BLE",
-      "WEB 4.4.20 · BLE"
+      "WEB 4.4.22 · BLE",
+      "WEB 4.4.22 · BLE",
+      "WEB 4.4.22 · BLE"
     ],
     [
       "Bluetooth",

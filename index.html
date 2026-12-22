@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0a0a1a">
 <link rel="icon" href="data:,">
-<title>Tesla FSD</title>
+<title>Commander BLE · 4.4.22</title>
 <link rel="stylesheet" href="./styles.css"><link rel="manifest" href="./manifest.webmanifest">
 </head>
 <body>
@@ -17,11 +17,11 @@
 <div class="language-bar" aria-label="Language"><label for="languageSelect">Language</label><select id="languageSelect" data-ble-independent><option value="de" lang="de" translate="no">Deutsch</option><option value="en" lang="en" translate="no">English</option></select></div>
 <!-- Header -->
 <div class="hdr">
-  <h1>Tesla FSD</h1>
+  <h1>Commander BLE</h1>
   <div class="sub">T-Commander CAN &middot; <span id="deviceHost">device.local</span><br>
-    <span class="fwtag" id="fwTag">WEB 4.4.20 · BLE</span>
+    <span class="fwtag" id="fwTag">WEB 4.4.22 · BLE</span>
   </div>
-  <div class="cdot" id="dot"></div>
+  <div class="cdot off" id="dot"></div>
 </div>
 <div id="connErr" class="err">Connection lost &mdash; retrying&hellip;</div>
 
@@ -36,9 +36,17 @@
   </div>
 </div>
 
+<section id="demoPanel" class="card" hidden aria-label="Fahrzeugsimulation">
+  <div class="demoTop"><strong>DEMO · Model S Plaid</strong><button type="button" id="demoExit">Demo beenden</button></div>
+  <div class="demoMetrics"><div><span>Gang</span><strong id="demoGear">P</strong></div><div><span>km/h</span><strong id="demoSpeed">0</strong></div><div><span>Akku · %</span><strong id="demoSoc">82</strong></div><div><span>Leistung · kW</span><strong id="demoPower">0</strong></div></div>
+  <div class="demoScenarios" role="group" aria-label="Szenario"><button id="demoPark">Parken</button><button id="demoDrive">Fahrt</button><button id="demoTas">TAS-Rückkehr</button></div>
+  <div id="demoInfo" role="status"></div>
+  <div class="demoFoot">Simulierte Daten · Bluetooth und Fahrzeugzugriff aus</div>
+</section>
 <div class="card ble-card"><div class="card-head"><h2>Bluetooth</h2><span class="pill off" id="connectionBadge">Nicht verbunden</span></div>
 <div id="deviceName" class="ble-note">Commander-C6 auswählen</div>
 <div class="log-actions"><button id="connectButton" data-ble-independent class="btn-main btn-blue">Verbinden</button><button id="disconnectButton" data-ble-independent class="btn-main btn-stop" disabled>Trennen</button></div>
+<button type="button" id="demoButton" class="susp-btn" data-ble-independent disabled>Demo starten · Fahrzeug simulieren</button>
 <div class="row"><label for="intervalSelect">Statusintervall</label><select id="intervalSelect"><option value="500">500 ms</option><option value="1000" selected>1000 ms</option><option value="2000">2000 ms</option></select></div>
 <div class="row"><label class="lbl" for="swWifiEnabled">WLAN der Box<br><span class="hint">Auswahl bleibt nach Neustart erhalten. Bluetooth bleibt verfügbar.</span></label><label class="sw"><input type="checkbox" id="swWifiEnabled" disabled><span class="sl2"></span></label></div>
 <div id="wifiRadioState" class="ble-note" role="status" aria-live="polite">Zum Umschalten über Bluetooth verbinden.</div>
@@ -139,7 +147,7 @@
 <div class="row"><button id="diagReadBtn" class="btn-main btn-blue" disabled onclick="cmd('tas_read_once',true)">TAS Status lesen</button></div>
 <div id="diagReadStatus" class="section-copy" role="status">Warte auf Gerät</div></section>
 <section class="card suspension-card" id="deflateMonitorCard">
-<div class="card-head"><div class="icon ic-b">D</div><h2>Deflate Mode</h2><span class="section-badge">MONITOR</span></div>
+<div class="card-head"><div class="icon ic-b">D</div><h2>Deflate Mode</h2><span class="section-badge">STEUERUNG</span></div>
 <p id="deflateConnection" class="section-copy" role="status">Warte auf Fahrzeugdaten</p>
 <div class="section-copy">Gangstellung: <strong id="deflateGear">—</strong> · Geschwindigkeit: <strong id="deflateSpeed">—</strong></div>
 <div class="section-copy">Stillstand: <strong id="deflateStandstill">—</strong></div>
@@ -153,8 +161,13 @@
 <div class="wheel-tile"><span class="wheel-name">Hinten links</span><span class="wheel-height" id="deflateRL">—</span></div>
 <div class="wheel-tile"><span class="wheel-name">Hinten rechts</span><span class="wheel-height" id="deflateRR">—</span></div>
 </div>
-<div class="height-actions"><button id="deflateStart" class="susp-btn" disabled><strong>DEFLATE</strong><small>Nicht freigegeben</small></button><button id="deflateNormal" class="susp-btn quiet" disabled><strong>NORMAL</strong><small>Nicht freigegeben</small></button></div>
-<p class="section-copy">Nur Überwachung. Keine aktive Deflate-/Normal-Steuerung. TAS-Lesetest im Diagnosebereich oben.</p>
+<div class="section-copy">TAS live &middot; <strong id="deflateLive" role="status">Unbekannt</strong></div>
+<div class="section-copy">Niveau &middot; <strong id="deflateLevel">Unbekannt</strong></div>
+<label class="row"><input type="checkbox" autocomplete="off" id="deflateConfirm" disabled onchange="refreshDeflateButtons()"> Fahrzeug ist angehoben und abgest&uuml;tzt</label>
+<div class="height-actions"><button id="deflateStart" onclick="requestDeflate(true)" class="susp-btn" disabled><strong>DEFLATE</strong><small>P und Stillstand</small></button><button id="deflateNormal" onclick="requestDeflate(false)" class="susp-btn quiet" disabled><strong>STOPP</strong><small>Routine beenden</small></button></div>
+<p class="section-copy">Bei D fordert der Commander einen Stopp an. F&uuml;r NORMAL das Fahrzeug-Service-Men&uuml; verwenden und den Live-Status pr&uuml;fen.</p>
+<p class="section-copy" id="deflateResult" role="status">Keine aktuellen Statusdaten</p>
+<p class="section-copy" id="deflateAck" role="status"></p>
 </section>
 
 

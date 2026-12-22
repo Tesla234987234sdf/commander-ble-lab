@@ -245,3 +245,23 @@ input:checked+.sl2:before{transform:translateX(20px);background:#fff}
 .height-option i{width:42px;height:24px;border-radius:15px;background:#485667;padding:3px;flex-shrink:0}.height-option i:after{content:"";display:block;width:18px;height:18px;border-radius:50%;background:white}
 .height-option[aria-checked="true"] i{background:#008b78}.height-option[aria-checked="true"] i:after{transform:translateX(18px)}.height-option:disabled{opacity:.55}
 #heightSettings .stance-button{margin-top:14px}#heightSettings .height-actions strong{font-size:14px}
+
+#demoButton{display:block;width:100%;margin:12px 0;color:var(--accent);border:1px solid #20675e;background:#102d32;font-weight:650}
+#demoButton:disabled{opacity:.42}
+#demoPanel{border-color:#297468;background:linear-gradient(135deg,#102d32,#111827 85%);position:relative}
+#demoPanel[hidden],body.demo .ble-card,body.demo #adminSection,body.demo #connErr{display:none!important}
+.demoTop,.demoMetrics,.demoScenarios{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.demoTop strong{color:var(--accent);font-size:.92rem}
+#demoPanel button{border:1px solid #385363;border-radius:10px;background:#152535;color:#eff6ff;min-height:42px;padding:7px 10px;font:inherit;font-size:.81rem;cursor:pointer}
+.demoMetrics{margin:18px 0 16px}
+.demoMetrics div{flex:1}
+.demoMetrics span,.demoFoot{font-size:.73rem;color:#a6bbc9}
+.demoMetrics strong{display:block;font-size:1.55rem;font-variant-numeric:tabular-nums;margin-top:3px}
+.demoScenarios button{flex:1 1 auto;padding-inline:5px!important}
+#demoPanel button[aria-pressed=true]{color:#04221f;background:var(--accent);font-weight:700}
+#demoInfo{font-size:.88rem;line-height:1.5;margin:12px 0 6px}
+body.demo .hdr{position:sticky;top:0;z-index:10;background:var(--bg);padding:10px 0;margin:0 0 10px}
+body.demo .hdr h1{font-size:1.1rem;color:var(--accent)}
+body.demo #dot{display:none}
+body.demo #demoExit{white-space:nowrap}
+@media(max-width:370px){.demoMetrics span{font-size:.64rem}.demoTop strong{font-size:.8rem}#demoPanel button{font-size:.74rem}}
