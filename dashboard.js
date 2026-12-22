@@ -336,7 +336,7 @@ function requestDeflate(start){
  if(Date.now()-deflateMonitorAt>3000){clearDeflateMonitor();return;}
  box.checked=false;refreshDeflateButtons();
  document.getElementById('deflateAck').textContent='Anfrage ausstehend';
- try{if(cmd('tas_deflate',start)===false)deflateAck(false);}catch(e){deflateAck(false);}
+ try{if(cmd('tas_deflate',start?3:0)===false)deflateAck(false);}catch(e){deflateAck(false);}
 }
 function clearDeflateMonitor(){
  deflateMonitorAt=0;deflateCanStart=false;deflateConnected=false;
@@ -346,6 +346,7 @@ function clearDeflateMonitor(){
  ['Gear','Speed','Standstill','Tas','Mode','Gateway','FL','FR','RL','RR','Live','Level'].forEach(function(k){document.getElementById('deflate'+k).textContent='-';});
  document.getElementById('deflateResult').textContent='Status unbekannt';
  document.getElementById('deflateAck').textContent='';
+ document.getElementById('deflateAccess').textContent='Keine Live-Daten';
 }
 function updateDeflateMonitor(d){
   var e=document.getElementById('deflateConnection');if(!e)return;
@@ -354,7 +355,12 @@ function updateDeflateMonitor(d){
   deflateMonitorAt=Date.now();
   deflateConnected=Number.isInteger(f.reply)&&Number.isInteger(f.mode);
   e.textContent=deflateConnected?'Statusdaten empfangen':'TAS-R\u00fcckmeldung ben\u00f6tigt Firmware 4.4.22';
-  deflateCanStart=deflateConnected&&d.suspension_gear===1&&!!d.suspension_standstill_source&&!f.active&&!f.held;
+  var block=!deflateConnected?'Keine TAS-Rueckmeldung':f.flow_version===1&&f.mode!==5&&f.mode!==2?'TAS-Modus fehlt oder ist veraltet':f.block_reason||
+    (f.active?'DEFLATE-Anfrage aktiv':f.held?'TAS-Sperre: vorherige Anfrage noch nicht geklaert':
+      d.suspension_gear!==1?'Parkstellung nicht bestaetigt':!d.suspension_standstill_source?'Stillstand nicht bestaetigt':'');
+  deflateCanStart=deflateConnected&&d.suspension_gear===1&&!!d.suspension_standstill_source&&!f.active&&!f.held&&!block;
+  var diagnosticContext=f.mode===5?'TAS meldet NORMAL, Servicekontext nicht bestaetigt':f.mode===2?'TAS meldet SERVICE, Routinefreigabe offen':'TAS-Modus nicht bestaetigt';
+  document.getElementById('deflateAccess').textContent=block?'DEFLATE gesperrt: '+block:'Park- und Stillstandspruefung erfuellt; '+diagnosticContext;
   if(!deflateCanStart)document.getElementById('deflateConfirm').checked=false;
   refreshDeflateButtons();
   var op=f.start?'DEFLATE':'Stopp';
@@ -362,6 +368,19 @@ function updateDeflateMonitor(d){
     op+' vom TAS abgelehnt (NRC 0x'+Number(f.nrc||0).toString(16).padStart(2,'0')+')',
     op+' ohne Antwort','Weitere Diagnose aktiv, Zuordnung unklar','Senden fehlgeschlagen'];
   var result=f.result===3?'Anfrage blockiert':f.result===4?'Senden fehlgeschlagen':responses[f.reply]||'Unbekannt';
+  if(f.reply===3&&f.nrc===16&&f.result!==3&&f.result!==4)result+=' - Allgemeine Ablehnung, Ursache nicht spezifiziert';
+  if(f.reply===3&&f.result!==3&&f.result!==4)
+    result+=f.start?' - Start nicht bestaetigt':' - Stopp abgelehnt; kein Nachweis fuer Normalmodus';
+  if(f.reply===2&&!f.start&&f.mode!==5)
+    result+=' - Normalmodus noch nicht bestaetigt';
+  if(f.reply===2&&f.start&&f.mode!==2)
+    result+=' - Live-Servicezustand nicht bestaetigt';
+  if(f.flow_version===1){
+    result=f.flow_step||'TAS-Ablauf unbekannt';
+    const reasons=['','Voraussetzungen nicht bestaetigt','Steuergeraet hat abgelehnt','Antwort ausgeblieben','Weiteres Diagnosegeraet aktiv','Senden fehlgeschlagen','Live-Zustand nicht bestaetigt','Unerwarteter TAS-Modus','Unbekanntes Routineergebnis'];
+    if(f.flow_error)result+=' - '+(reasons[f.flow_error]||'Ablauffehler')+(f.flow_nrc?' (NRC 0x'+Number(f.flow_nrc).toString(16).padStart(2,'0')+')':'');
+    if(f.stop_nrc)result+=' | Stopp-NRC 0x'+Number(f.stop_nrc).toString(16).padStart(2,'0');
+  }
   document.getElementById('deflateResult').textContent=result;
   put('Live',({0:'INIT',1:'SYSTEM CHECK',2:'SERVICE',3:'ASSEMBLY',4:'DAN',5:'NORMAL',6:'LOW POWER',7:'DYNO'})[f.mode]||'Kein aktueller TAS-Status');
   put('Level',f.mode===5&&f.settled===true?'Zielniveau erreicht, Regelung inaktiv':f.mode===5?'Zielniveau noch nicht best\u00e4tigt':'Nicht best\u00e4tigt');
@@ -381,6 +400,7 @@ setInterval(function(){if(deflateMonitorAt&&Date.now()-deflateMonitorAt>3000)cle
 
 function upd(d){
   if(d.command_result&&d.command_result.cmd==='tas_deflate'){deflateAck(d.command_result.ok);return;}
+  if(d.command_result&&d.command_result.cmd==='suspension_low_override'){lowOverrideAck(d.command_result.ok);return;}
   if(d.command_result){if(offsetTask&&d.command_result.offset_stop){if(d.command_result.ok)offsetTask.ack=true;else endOffsetTask(false);}if(!d.command_result.ok)document.getElementById('suspStatus').textContent=d.command_result.error||'Befehl abgelehnt';return;}
   var restartNotice=document.getElementById('restartNeeded');
   if(restartNotice){restartNotice.hidden=!d.firmware_restart_required;}
@@ -655,15 +675,29 @@ function cmd(c,v){
     busy = Date.now() + 3000;
   }
 }
-var lowOverrideActive=false;
+var lowOverrideActive=false,lowOverridePending=null,lowOverrideMessage='';
+function lowOverrideAck(ok){
+  if(!ok&&lowOverridePending){
+    lowOverridePending=null;lowOverrideMessage='Low-Option abgelehnt';
+    document.getElementById('overrideAck').textContent=lowOverrideMessage;
+  }
+}
 function toggleLowOverride(){
   var el=document.getElementById('lowOverride');
   if(el.disabled||!ws||ws.readyState!==1)return;
+  const value=!lowOverrideActive;
+  lowOverridePending={value:value,at:Date.now()};
+  lowOverrideMessage='Warte auf Bestaetigung der Low-Option';
+  document.getElementById('overrideAck').textContent=lowOverrideMessage;
   el.disabled=true;
-  ws.send(JSON.stringify({cmd:'suspension_low_override',value:lowOverrideActive?0:1}));
+  document.getElementById('suspLow').disabled=true;
+  document.getElementById('suspVeryLow').disabled=true;
+  try{ws.send(JSON.stringify({cmd:'suspension_low_override',value:value?1:0}));}
+  catch(e){lowOverrideAck(false);}
 }
 function requestSuspension(level){
-  if(!ws||ws.readyState!==1)return;
+  if(!ws||ws.readyState!==1||lowOverridePending)return;
+  if(document.getElementById(level===1?'suspVeryLow':'suspLow').disabled)return;
   document.getElementById('suspVeryLow').disabled=true;
   document.getElementById('suspLow').disabled=true;
   document.getElementById('suspStatus').textContent='Requesting '+(level===1||lowOverrideActive?'very low':'low')+'...';
@@ -678,19 +712,38 @@ function updateSuspensionControls(d){
   var option=document.getElementById('lowOverride');
   var known=typeof d.suspension_low_override==='boolean';
   if(known)lowOverrideActive=d.suspension_low_override;
-  option.disabled=!known||!!d.suspension_pending;
+  if(lowOverridePending){
+    if(known&&d.suspension_low_override===lowOverridePending.value){
+      lowOverridePending=null;lowOverrideMessage='Low-Option vom Commander bestaetigt';
+    }else if(Date.now()-lowOverridePending.at>4000){
+      lowOverridePending=null;lowOverrideMessage='Low-Option nicht bestaetigt';
+    }
+  }
+  document.getElementById('overrideAck').textContent=lowOverrideMessage;
+  option.disabled=!known||!!d.suspension_pending||!!lowOverridePending;
   option.setAttribute('aria-checked',String(lowOverrideActive));
   document.getElementById('lowTarget').textContent=lowOverrideActive?'Low → Very Low':'Low';
   document.getElementById('stancePlan').textContent=lowOverrideActive?'P sehr tief · kein Anheben in D/R':'Automatik: P sehr tief · D/R tief';
-  document.getElementById('overrideInfo').textContent=lowOverrideActive?'Nur Commander · Kein automatisches Anheben in D/R. Nach Neustart aus.':'Nur Commander · Nach Neustart aus';
-  document.getElementById('suspVeryLow').disabled=!d.suspension_ready||!!d.suspension_pending;
-  document.getElementById('suspLow').disabled=!d.suspension_ready||!!d.suspension_pending;
+  document.getElementById('overrideInfo').textContent=lowOverrideActive?'CAN0: LOW erkannt -> VERY LOW anfordern. Nach Neustart aus.':'CAN-Umleitung aus. Nach Neustart aus.';
+  const lowSeen=d.suspension_can_low_seen,lowSent=d.suspension_can_low_sent,lowFailed=d.suspension_can_low_failed;
+  document.getElementById('lowBusFeedback').textContent=Number.isInteger(lowSeen)?
+    'CAN LOW erkannt: '+lowSeen+' | VERY LOW gesendet: '+lowSent+' | TX-Fehler: '+lowFailed:
+    'CAN-Umleitung benoetigt Firmware 4.4.26';
+  document.getElementById('suspVeryLow').disabled=!d.suspension_ready||!!d.suspension_pending||!!lowOverridePending;
+  document.getElementById('suspLow').disabled=!d.suspension_ready||!!d.suspension_pending||!!lowOverridePending;
+  const levels=['Very High','High','Medium','Low','Very Low'],f=d.tas_deflate||{};
+  function levelText(value){return Number.isInteger(value)&&levels[value]||'unbekannt';}
+  const profile=({1:'Very Low',2:'Low'})[d.suspension_requested]||'keine';
+  document.getElementById('heightFeedback').textContent='Letzte Commander-Anforderung: '+profile
+    +' | TX: '+(Number.isInteger(d.suspension_sent)?d.suspension_sent:'-')
+    +' | TAS Ziel: '+levelText(f.target_level)+' | TAS Ist: '+levelText(f.current_level);
   document.getElementById('suspStatus').textContent=(d.suspension_status||'Warten auf Fahrzeugdaten')+
     (d.suspension_ready?' · Manuell bereit'+(d.suspension_standstill_source?' · Stillstand: '+d.suspension_standstill_source:''):' · '+(d.suspension_block_reason||'Manuelle Hoehenwahl: sendebereiter CAN0 und frische freie Fahrwerksnachricht erforderlich'));
   var state=d.suspension_stance_state||0;
   stanceActive=typeof d.suspension_stance_enabled==='boolean'?d.suspension_stance_enabled:[1,2,3,4,6,7].includes(state);
   var button=document.getElementById('suspStance');
-  button.title=d.suspension_stance_available?'':'Stance benötigt aktuelle Gang- und Geschwindigkeitsdaten.';
+  var stanceBlock=d.suspension_stance_block||'Gang- oder Geschwindigkeitsdaten nicht bestaetigt';
+  button.title=d.suspension_stance_available?'':stanceBlock;
   button.disabled=!stanceActive&&!(d.suspension_stance_available===undefined?d.suspension_ready:d.suspension_stance_available);
   button.setAttribute('aria-pressed',String(stanceActive));
   button.querySelector('span').textContent=stanceActive?'Stance beenden':'Stance Mode';
@@ -704,6 +757,8 @@ function updateSuspensionControls(d){
     'Stance aktiv · wartet auf P.',
     'Stance aktiv · wartet auf frische Gang-/Geschwindigkeitsdaten.'
   ][state]||'Stance-Status unbekannt.';
+  if(!stanceActive&&d.suspension_stance_available===false)
+    document.getElementById('stanceStatus').textContent='Stance gesperrt: '+stanceBlock;
   var gearLabel={1:'P',2:'R',3:'N',4:'D'}[d.suspension_gear]||'--';
   var speedLabel=typeof d.suspension_speed_kph==='number'?d.suspension_speed_kph.toFixed(1)+' km/h':'Geschwindigkeit unbekannt';
   document.getElementById('stanceVehicle').textContent='Gang: '+gearLabel+' · '+speedLabel;
@@ -742,6 +797,10 @@ function markAxles(d){
 }
 function clearLiveControls(){
   offsetAt=perfAt=suspensionControlsAt=suspensionPreviewAt=0;
+  lowOverridePending=null;lowOverrideMessage='';
+  document.getElementById('overrideAck').textContent='';
+  document.getElementById('heightFeedback').textContent='Keine Live-Daten';
+  document.getElementById('lowBusFeedback').textContent='Keine Live-Daten';
   suspensionPreviewHeights=[null,null,null,null];updateOffsetPreview();
   markAxles(null);
   document.getElementById('offsetTxStatus').textContent='Keine Live-Daten';
@@ -847,7 +906,9 @@ setInterval(function(){
   }
   if(suspensionControlsAt&&Date.now()-suspensionControlsAt>3000){
     suspensionControlsAt=0;
-    ['suspStatus','stanceVehicle','stanceStatus'].forEach(function(id){document.getElementById(id).textContent='Keine Live-Daten';});
+    lowOverridePending=null;lowOverrideMessage='';
+    document.getElementById('overrideAck').textContent='';
+    ['suspStatus','stanceVehicle','stanceStatus','heightFeedback','lowBusFeedback'].forEach(function(id){document.getElementById(id).textContent='Keine Live-Daten';});
   }
   if(!suspensionControlsAt)
     ['suspVeryLow','suspLow','suspStance','lowOverride'].forEach(function(id){document.getElementById(id).disabled=true;});

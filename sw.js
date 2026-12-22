@@ -1,4 +1,4 @@
-const CACHE = 'commander-ble-lab-v4.4.22-demo-height-2';
+const CACHE = 'commander-ble-lab-v4.4.26-diagnostics';
 const SHELL = ['./', './index.html', './styles.css', './app.js', './demo.js', './protocol.js', './dashboard.js', './translations.js', './i18n.js', './command-names.json', './icon.svg', './manifest.webmanifest'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache =>
   cache.addAll(SHELL.map(url => new Request(url, { cache: 'reload' }))))));

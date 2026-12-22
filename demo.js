@@ -52,22 +52,23 @@ function tick(){
   const service=replay?t<5:answer.active||answer.held;
   const settled=!service&&height===goal,park=!driving&&!replay&&!service;
   const wheels=[0,1,-1,0].map((bias,k)=>Math.round(height+bias+(driving?2*Math.sin(t*2+k):0)));
-  const d={simulated:true,fw_version:'WEB 4.4.22 · DEMO',hw_version:2,can_vehicle_detected:true,
+  const d={simulated:true,fw_version:'WEB 4.4.26 · DEMO',hw_version:2,can_vehicle_detected:true,
     sx_bms_kw:706,bms:{seen:true,soc,voltage,current:power*1000/voltage,temp_min:32,temp_max:36},
     bms_hv_seen:100+Math.floor(t*10),bms_soc_seen:50+Math.floor(t),bms_thermal_seen:30+Math.floor(t),
     suspension_ready:manualHeightAvailable(),suspension_gear:driving?4:1,suspension_speed_kph:speed,
     suspension_standstill_source:driving?'':'Demo',suspension_heights:wheels,suspension_heights_fresh:true,
     suspension_heights_fresh_wheels:[true,true,true,true],suspension_low_override:lowOverride,
+    suspension_can_low_seen:0,suspension_can_low_sent:0,suspension_can_low_failed:0,
     suspension_status:service?'SERVICE':settled?'Zielniveau erreicht':'Regelung aktiv',
     suspension_offset_enabled:enabled,suspension_offset_values:offsets,suspension_offset_sent:enabled?++count:count,
     suspension_offset_last_tx_mm:wheels.map((h,k)=>h+offsets[k]),suspension_offset_axle_result:enabled?[1,1]:[0,0],
-    tas_monitor:{},tas_read:{...probe,ready:!driving},tas_deflate:{...answer,mode:service?2:5,settled}};
+    tas_monitor:{},tas_read:{...probe,ready:!driving},tas_deflate:{...answer,mode:service?2:5,settled,...(replay?{}:{flow_version:1,flow_error:0,flow_step:answer.active?(height===goal?'Entlueften abgeschlossen; NORMAL bei Bedarf waehlen':'Entlueften: Routineergebnis abfragen'):answer.result===2?(settled?'NORMAL und Zielniveau bestaetigt':'NORMAL bestaetigt; Zielniveau abwarten'):'Bereit'})}};
   window.upd(d);
   $('demoGear').textContent=driving?'D':'P';$('demoSpeed').textContent=speed;
   $('demoSoc').textContent=Math.round(soc);$('demoPower').textContent=power;
   const info=replay?(t<1?'SERVICE · DEFLATE aktiv':t<5?'Stopp abgelehnt · TAS bleibt in SERVICE':settled?'NORMAL · Zielniveau erreicht':'NORMAL gemeldet · Fahrwerk hebt an'):
     driving?'Fahrt mit Beschleunigung und Rekuperation. Tief, Sehr tief und die Umleitung von Tief auf Sehr tief sind verfügbar.':
-    service?'SERVICE · Für die simulierte Rückkehr „TAS-Rückkehr“ wählen.':'Parkstellung · Höhenwahl, Rad-Offsets und DEFLATE ausprobieren.';
+    service?'SERVICE - Fuer die simulierte Rueckkehr NORMAL waehlen.':'Parkstellung - Hoehenwahl, Rad-Offsets und DEFLATE ausprobieren.';
   if($('demoInfo').textContent!==info)$('demoInfo').textContent=info;
   if(!manualHeightAvailable())$('lowOverride').disabled=true;
   if(!park||enabled){$('deflateStart').disabled=true;$('deflateConfirm').disabled=true;}
@@ -91,7 +92,7 @@ window.ws={readyState:1,send(text){
     }
     if(cmd==='tas_deflate'){
       if(value&&!enabled){answer={active:true,held:true,start:true,result:1,reply:2};goal=-55;}
-      if(!value)answer={active:false,held:answer.held,start:false,result:2,reply:3,nrc:16};
+      if(!value){answer={active:false,held:false,start:false,result:2,reply:2};goal=-16;}
       window.deflateAck(true);
     }
   }

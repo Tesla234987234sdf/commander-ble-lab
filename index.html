@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0a0a1a">
 <link rel="icon" href="data:,">
-<title>Commander BLE · 4.4.22</title>
+<title>Commander BLE · 4.4.26</title>
 <link rel="stylesheet" href="./styles.css"><link rel="manifest" href="./manifest.webmanifest">
 </head>
 <body>
@@ -19,7 +19,7 @@
 <div class="hdr">
   <h1>Commander BLE</h1>
   <div class="sub">T-Commander CAN &middot; <span id="deviceHost">device.local</span><br>
-    <span class="fwtag" id="fwTag">WEB 4.4.22 · BLE</span>
+    <span class="fwtag" id="fwTag">WEB 4.4.26 · BLE</span>
   </div>
   <div class="cdot off" id="dot"></div>
 </div>
@@ -140,8 +140,10 @@
 <div class="card-head"><div class="icon ic-b">F</div><h2>Fahrwerkshöhe</h2></div>
 <div class="height-actions"><button class="susp-btn" id="suspVeryLow" disabled onclick="requestSuspension(1)"><strong>Sehr tief</strong><small>Very Low</small></button><button class="susp-btn" id="suspLow" disabled onclick="requestSuspension(2)"><strong>Tief</strong><small id="lowTarget">Low</small></button></div>
 <button class="height-option" id="lowOverride" type="button" role="switch" aria-checked="false" disabled onclick="toggleLowOverride()"><span>Tief immer als Sehr tief anfordern</span><i aria-hidden="true"></i></button>
-<p class="section-copy" id="overrideInfo">Nur Commander · Nach Neustart aus</p>
-<button class="susp-btn stance-button" id="suspStance" disabled onclick="toggleStance()"><span>Stance Mode</span><small id="stancePlan">Automatik: P sehr tief · D/R tief</small></button><div id="stanceStatus" class="section-copy">Stance-Automatik ist aus.</div><div id="stanceVehicle" class="section-copy">Gang: -- · warte auf CAN-Daten</div><div id="suspStatus" class="susp-feedback" role="status">Warten auf Fahrzeugdaten</div></section>
+<p class="section-copy" id="overrideInfo">CAN-Umleitung aus. Nach Neustart aus.</p>
+<p class="section-copy" id="lowBusFeedback" role="status">Keine Live-Daten</p>
+<p class="section-copy" id="overrideAck" role="status"></p>
+<button class="susp-btn stance-button" id="suspStance" disabled onclick="toggleStance()"><span>Stance Mode</span><small id="stancePlan">Automatik: P sehr tief · D/R tief</small></button><div id="stanceStatus" class="section-copy">Stance-Automatik ist aus.</div><div id="stanceVehicle" class="section-copy">Gang: -- · warte auf CAN-Daten</div><div id="suspStatus" class="susp-feedback" role="status">Warten auf Fahrzeugdaten</div><div class="section-copy" id="heightFeedback" role="status">Keine Live-Daten</div></section>
 <section class="card" id="diagReadCard"><div class="card-head"><div class="icon ic-b">D</div><h2>TAS Diagnose (nur Lesen)</h2></div>
 <p class="section-copy">Einmalige UDS-Leseanfrage. Voraussetzung sind Parkstellung, bestätigter Stillstand, ausgeschaltete allgemeine Funktionen und keine aktive Fahrwerksfunktion. Keine Entsperrung oder Zustandsänderung.</p>
 <div class="row"><button id="diagReadBtn" class="btn-main btn-blue" disabled onclick="cmd('tas_read_once',true)">TAS Status lesen</button></div>
@@ -164,9 +166,11 @@
 <div class="section-copy">TAS live &middot; <strong id="deflateLive" role="status">Unbekannt</strong></div>
 <div class="section-copy">Niveau &middot; <strong id="deflateLevel">Unbekannt</strong></div>
 <label class="row"><input type="checkbox" autocomplete="off" id="deflateConfirm" disabled onchange="refreshDeflateButtons()"> Fahrzeug ist angehoben und abgest&uuml;tzt</label>
-<div class="height-actions"><button id="deflateStart" onclick="requestDeflate(true)" class="susp-btn" disabled><strong>DEFLATE</strong><small>P und Stillstand</small></button><button id="deflateNormal" onclick="requestDeflate(false)" class="susp-btn quiet" disabled><strong>STOPP</strong><small>Routine beenden</small></button></div>
+<div class="height-actions"><button id="deflateStart" onclick="requestDeflate(true)" class="susp-btn" disabled><strong>DEFLATE</strong><small>P und Stillstand</small></button><button id="deflateNormal" onclick="requestDeflate(false)" class="susp-btn quiet" disabled><strong>NORMAL</strong><small>Entlueften beenden / Anheben</small></button></div>
 <p class="section-copy">Bei D fordert der Commander einen Stopp an. F&uuml;r NORMAL das Fahrzeug-Service-Men&uuml; verwenden und den Live-Status pr&uuml;fen.</p>
 <p class="section-copy" id="deflateResult" role="status">Keine aktuellen Statusdaten</p>
+<p class="section-copy" id="deflateAccess" role="status">Keine Live-Daten</p>
+<p class="section-copy">DEFLATE wechselt automatisch in SERVICE. NORMAL beendet die Routine und fordert den Normalmodus an. Die Rueckkehr ist erst mit Live-Status und erreichtem Zielniveau bestaetigt.</p>
 <p class="section-copy" id="deflateAck" role="status"></p>
 </section>
 
